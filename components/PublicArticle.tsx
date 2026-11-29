@@ -14,6 +14,7 @@ import { articleHref, CONTENT_TAXONOMY, getContentType, type ContentType } from 
 import { resolvePublicArticle } from '@/lib/articleLookup'
 import { withArticleReferences } from '@/lib/articleReferences'
 import { presentBrief, stripTakeaways } from '@/lib/editorialProtocol'
+import { excerptRepeatsLead } from '@/lib/articleDeck'
 import { isArticleNoindex } from '@/lib/articleIndexing'
 import { ContentBadge } from './ContentBadge'
 import { withOptionalBriefingCoverage } from '@/lib/briefingCoverage'
@@ -73,6 +74,8 @@ export async function PublicArticle({ slug, contentType }: { slug: string; conte
   // Strip leading H1; the article header already shows it.
   const content = a.content.replace(/^#\s+[^\n]+\n?/, '').trimStart()
   const body = contentType === 'brief' ? presentBrief(content, a.source_url) : stripTakeaways(content)
+  // Skip the deck when it only repeats the opening paragraph.
+  const deck = a.excerpt && !excerptRepeatsLead(a.excerpt, body) ? a.excerpt : null
   const rawHtml = marked.parse(body) as string
   // Add target/_blank + rel=noopener to all external links in rendered content
   const html = rawHtml.replace(/<a (href="https?:\/\/)/g, '<a target="_blank" rel="noopener" $1')
@@ -180,7 +183,7 @@ export async function PublicArticle({ slug, contentType }: { slug: string; conte
         <header className="post-header">
           <p className="article-reading__label"><ContentBadge contentType={contentType} /></p>
           <h1>{a.title}</h1>
-          {a.excerpt && <p className="article-reading__deck">{a.excerpt}</p>}
+          {deck && <p className="article-reading__deck">{deck}</p>}
 
           <div className="post-meta-row">
             <p className="post-meta">
