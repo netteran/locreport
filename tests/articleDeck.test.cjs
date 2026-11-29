@@ -33,3 +33,9 @@ test('an excerpt with a section heading run into the lead is a repeat', () => {
   const body = `## The Resilience of Translation Services\n\nIn an unprecedented move, General Translation has secured funding from investors. More follows.`
   assert.equal(excerptRepeatsLead('The Resilience of Translation Services  In an unprecedented move, General Translation has secured funding…', body), true)
 })
+
+test('a deck that starts with a short lead but adds its own text is kept', () => {
+  const body = 'Translation is changing.\n\nThe market grew by 10 percent last year.'
+  assert.equal(excerptRepeatsLead('Translation is changing. Our exclusive survey explains what buyers should do next.', body), false)
+  assert.equal(excerptRepeatsLead('Translation is changing. The market grew by 10 percent last year.', body), true)
+})

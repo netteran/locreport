@@ -36,8 +36,9 @@ export function excerptRepeatsLead(excerpt: string | null | undefined, body: str
   const deck = plainText(excerpt ?? '')
   if (deck.length < 40) return false
   const lead = plainText(leadParagraph(body))
-  if (lead && (lead.startsWith(deck) || deck.startsWith(lead))) return true
-  // Some excerpts were cut from the raw body, so they begin with a section
-  // heading run into the lead: compare against the body's opening text too.
+  if (lead.startsWith(deck)) return true
+  // An excerpt spanning more than the lead, or one cut from the raw body with
+  // a section heading run into the lead, must repeat the body's opening text
+  // in full; a deck that merely starts with the lead keeps its unique part.
   return plainText(body.slice(0, deck.length * 3)).startsWith(deck)
 }
