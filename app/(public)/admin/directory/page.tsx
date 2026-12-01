@@ -290,7 +290,6 @@ export default function AdminDirectoryPage() {
                   <Input
                     type="number"
                     inputMode="numeric"
-                    min={1800}
                     max={new Date().getFullYear()}
                     placeholder="e.g. 2012"
                     value={form.founded}
