@@ -14,7 +14,7 @@ const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3000'
   await page.goto(base+'/admin',{waitUntil:'networkidle'})
   assert.deepEqual(await page.getByRole('navigation',{name:'Admin areas',exact:true}).locator('a').allTextContents(),names)
   assert.equal(await page.locator('.admin-stat-grid').count(),0)
-  assert.equal(await page.locator('.admin-action').count(),4)
+  assert.equal(await page.locator('.admin-action').count(),3)
   assert.equal(await page.locator('.admin-area-card').count(),6)
   await page.getByRole('button',{name:'Toggle admin menu',exact:true}).click()
   assert.deepEqual(await page.locator('.admin-menu-dropdown a[role="menuitem"]').allTextContents(),names)
