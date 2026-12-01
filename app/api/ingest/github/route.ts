@@ -4,6 +4,7 @@ import {
   INGEST_WORKFLOW,
   findDispatchedRun,
   githubIngestConfig,
+  newRequestId,
   runStatus,
   sourcesInput,
   type GithubIngestConfig,
@@ -47,16 +48,16 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 400 })
   }
-  const since = new Date().toISOString()
+  const requestId = newRequestId()
   const res = await github(config, `/workflows/${INGEST_WORKFLOW}/dispatches`, {
     method: 'POST',
-    body: JSON.stringify({ ref: config.ref, inputs: { sources } })
+    body: JSON.stringify({ ref: config.ref, inputs: { sources, request_id: requestId } })
   })
   if (!res.ok) return NextResponse.json({ error: await githubError(res) }, { status: 502 })
-  return NextResponse.json({ started: true, since })
+  return NextResponse.json({ started: true, request_id: requestId })
 }
 
-/** Status of the run started at `since` (or a known `run_id`). */
+/** Status of the run started with `request_id` (or a known `run_id`). */
 export async function GET(req: NextRequest) {
   if (!(await requireAdmin())) return unauthorized()
   const config = githubIngestConfig()
@@ -69,10 +70,10 @@ export async function GET(req: NextRequest) {
     if (!res.ok) return NextResponse.json({ error: await githubError(res) }, { status: 502 })
     return NextResponse.json({ run: runStatus((await res.json()) as WorkflowRun) })
   }
-  const since = params.get('since') || ''
-  if (!Number.isFinite(Date.parse(since))) return NextResponse.json({ error: 'since must be a timestamp' }, { status: 400 })
-  const res = await github(config, `/workflows/${INGEST_WORKFLOW}/runs?event=workflow_dispatch&per_page=10`)
+  const requestId = params.get('request_id') || ''
+  if (!/^[a-z0-9]{8,40}$/.test(requestId)) return NextResponse.json({ error: 'Invalid request_id' }, { status: 400 })
+  const res = await github(config, `/workflows/${INGEST_WORKFLOW}/runs?event=workflow_dispatch&per_page=20`)
   if (!res.ok) return NextResponse.json({ error: await githubError(res) }, { status: 502 })
   const data = (await res.json()) as { workflow_runs?: WorkflowRun[] }
-  return NextResponse.json({ run: findDispatchedRun(data.workflow_runs ?? [], since) })
+  return NextResponse.json({ run: findDispatchedRun(data.workflow_runs ?? [], requestId) })
 }

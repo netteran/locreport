@@ -6,7 +6,7 @@ const mod = { exports: {} }
 new Function('exports', 'require', 'module', ts.transpileModule(fs.readFileSync('lib/githubIngest.ts', 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS }
 }).outputText)(mod.exports, require, mod)
-const { githubIngestConfig, sourcesInput, findDispatchedRun, describeRun } = mod.exports
+const { githubIngestConfig, sourcesInput, findDispatchedRun, describeRun, newRequestId } = mod.exports
 
 test('no token means the button falls back to the browser run', () => {
   assert.equal(githubIngestConfig({}), null)
@@ -23,12 +23,13 @@ test('only source UUIDs can reach the workflow input', () => {
   assert.throws(() => sourcesInput('abc'))
 })
 
-test('finds the first manual run created after the dispatch', () => {
-  const run = (id, created_at, event = 'workflow_dispatch') => ({ id, created_at, event, status: 'queued', conclusion: null, html_url: `https://github.com/r/${id}` })
-  const runs = [run(3, '2026-12-01T21:00:20Z'), run(2, '2026-12-01T21:00:05Z'), run(9, '2026-12-01T21:00:06Z', 'schedule'), run(1, '2026-12-01T20:40:00Z')]
-  assert.equal(findDispatchedRun(runs, '2026-12-01T21:00:00Z').id, 2)
-  assert.equal(findDispatchedRun(runs, '2026-12-01T22:00:00Z'), null)
-  assert.equal(findDispatchedRun(runs, 'nonsense'), null)
+test('follows only the run carrying this dispatch\'s request id', () => {
+  const run = (id, display_title, event = 'workflow_dispatch') => ({ id, display_title, event, created_at: '2026-12-01T21:00:00Z', status: 'queued', conclusion: null, html_url: `https://github.com/r/${id}` })
+  const runs = [run(3, 'Ingest otherrequest1'), run(2, 'Ingest abc123def456'), run(9, 'Ingest abc123def456', 'schedule'), run(1, 'Ingest')]
+  assert.equal(findDispatchedRun(runs, 'abc123def456').id, 2)
+  assert.equal(findDispatchedRun(runs, 'missing00000'), null)
+  assert.equal(findDispatchedRun(runs, 'Ingest'), null)
+  assert.match(newRequestId(), /^[a-z0-9]{8,40}$/)
 })
 
 test('describes each run state in plain words', () => {

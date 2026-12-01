@@ -1,4 +1,7 @@
 name: Ingest
+# A manual run started from /admin carries a request id in its title, so the
+# dashboard can follow exactly that run (lib/githubIngest.ts).
+run-name: ${{ inputs.request_id && format('Ingest {0}', inputs.request_id) || 'Ingest' }}
 concurrency:
   group: research-ingest
   cancel-in-progress: false
@@ -16,6 +19,10 @@ on:
     inputs:
       sources:
         description: Comma-separated rss_sources ids to collect and match (blank = every active source)
+        required: false
+        default: ''
+      request_id:
+        description: Set by the dashboard to find this run again (leave blank)
         required: false
         default: ''
 

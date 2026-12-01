@@ -223,7 +223,7 @@ Several tools and other sections use co-located client components:
 | Endpoint | Method | Purpose |
 |---|---|---|
 | `/api/ingest` | GET/POST | RSS fetch → draft creation |
-| `/api/ingest/github` | GET/POST | Admin-only. POST starts `ingest.yml` on GitHub Actions via `workflow_dispatch` (`{source_ids?}` → the workflow's `sources` input); GET `?since=`/`?run_id=` reports that run's status. Answers **501 `{fallback:true}`** when `GITHUB_WORKFLOW_TOKEN` is unset, and the Ingest buttons then run in the browser as before. See Manual ingest on GitHub below |
+| `/api/ingest/github` | GET/POST | Admin-only. POST starts `ingest.yml` on GitHub Actions via `workflow_dispatch` (`{source_ids?}` → the workflow's `sources` input); each dispatch carries a random `request_id` that `ingest.yml` puts in the run title (`run-name`); GET `?request_id=`/`?run_id=` reports that run's status. Answers **501 `{fallback:true}`** when `GITHUB_WORKFLOW_TOKEN` is unset, and the Ingest buttons then run in the browser as before. See Manual ingest on GitHub below |
 | `/api/market-quotes` | GET/POST | POST: fetch ticker prices + history from Yahoo Finance, upsert to `market_quotes` table (admin session or CRON_SECRET). GET: read cached quotes |
 | `/api/llm-pricing` | GET/POST | POST: fetch current per-token pricing from OpenRouter, upsert to `llm_pricing_quotes`/`llm_pricing_history` (admin session or CRON_SECRET). GET: read cached pricing + history |
 | `/api/monthly-report` | POST | Generate monthly synthesis via OpenAI |

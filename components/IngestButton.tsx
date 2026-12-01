@@ -33,8 +33,8 @@ async function startOnGithub(sourceIds?: string[]): Promise<string | null> {
   })
   const data = await response.json().catch(() => null)
   if (response.status === 501 && data?.fallback) return null
-  if (!response.ok || !data?.since) throw new Error(data?.error || `HTTP ${response.status}`)
-  return data.since as string
+  if (!response.ok || !data?.request_id) throw new Error(data?.error || `HTTP ${response.status}`)
+  return data.request_id as string
 }
 
 interface Props {
@@ -57,13 +57,13 @@ export function IngestButton({ label, sourceIds, requireConfirm, confirmMessage,
 
   /** Follows the GitHub run until it completes. Closing the page is safe:
    * the run carries on and its result shows on Source candidates. */
-  async function followGithub(since: string) {
+  async function followGithub(requestId: string) {
     const until = Date.now() + POLL_LIMIT_MS
     let run: IngestRunStatus | null = null
     while (Date.now() < until) {
       await new Promise(resolve => setTimeout(resolve, POLL_MS))
       try {
-        const data = await getJson(run ? `/api/ingest/github?run_id=${run.id}` : `/api/ingest/github?since=${encodeURIComponent(since)}`)
+        const data = await getJson(run ? `/api/ingest/github?run_id=${run.id}` : `/api/ingest/github?request_id=${encodeURIComponent(requestId)}`)
         run = data.run ?? run
       } catch {
         // A failed status check is not a failed run; keep following it.
@@ -87,11 +87,11 @@ export function IngestButton({ label, sourceIds, requireConfirm, confirmMessage,
     setError('')
     setProgress('Starting on GitHub…')
     try {
-      const since = await startOnGithub(sourceIds)
-      if (since) {
+      const requestId = await startOnGithub(sourceIds)
+      if (requestId) {
         setState('github')
         setProgress(describeRun(null))
-        await followGithub(since)
+        await followGithub(requestId)
         return
       }
       setState('running')

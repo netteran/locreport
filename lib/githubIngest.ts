@@ -38,6 +38,7 @@ export interface WorkflowRun {
   html_url: string
   created_at: string
   event: string
+  display_title?: string
 }
 
 export interface IngestRunStatus {
@@ -48,14 +49,18 @@ export interface IngestRunStatus {
   done: boolean
 }
 
-/** The dispatch API returns no run id, so the run is found by time: the
- * earliest manual run created after the dispatch (with a little clock slack). */
-export function findDispatchedRun(runs: WorkflowRun[], since: string): IngestRunStatus | null {
-  const after = Date.parse(since) - 15_000
-  if (!Number.isFinite(after)) return null
-  const match = runs
-    .filter((r) => r.event === 'workflow_dispatch' && Date.parse(r.created_at) >= after)
-    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))[0]
+/** The dispatch API returns no run id, so each dispatch carries a random
+ * request id that ingest.yml puts in the run's title (`run-name`). Matching on
+ * it keeps two buttons pressed close together from following each other's run. */
+export function newRequestId(): string {
+  return globalThis.crypto.randomUUID().replace(/-/g, '')
+}
+
+export function findDispatchedRun(runs: WorkflowRun[], requestId: string): IngestRunStatus | null {
+  if (!/^[a-z0-9]{8,40}$/.test(requestId)) return null
+  const match = runs.find(
+    (r) => r.event === 'workflow_dispatch' && (r.display_title ?? '').split(/\s+/).includes(requestId)
+  )
   return match ? runStatus(match) : null
 }
 
