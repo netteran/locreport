@@ -6,12 +6,11 @@ import { IngestButton, type IngestResult, type GithubIngestResult } from '@/comp
 import { IngestDetails } from '@/components/IngestDetails'
 import type { IngestSourceResult } from '@/lib/ingestReport'
 import { BackfillEmbeddingsButton } from '@/components/BackfillEmbeddingsButton'
-import { RunFeedButton, type RunFeedResult } from '@/components/RunFeedButton'
 import { researchRunSummary } from '@/lib/manualResearch'
 import { monthlyPeriod } from '@/lib/monthlyBriefing'
 
 type Confirm = 'ingest' | 'monthly' | 'monthly-force' | null
-type RowKey = 'ingest' | 'feeds' | 'monthly' | 'digest' | 'facts' | 'quotes' | 'pricing'
+type RowKey = 'ingest' | 'monthly' | 'digest' | 'facts' | 'quotes' | 'pricing'
 
 // One row of the action list. The title doubles as the toggle for its
 // explanation; a short summary keeps the resting state easy to scan;
@@ -224,26 +223,9 @@ export function AdminOperations({ area }: { area: 'daily' | 'monthly' | 'facts' 
   return <div className="admin-actions">
     {area === 'daily' && <>
           <ActionRow
-            title="Run feed generator"
-            summary="Refresh all active generated feeds before collection."
-            description="Regenerates every active generated feed — HTML listing pages read via CSS selectors, or existing feeds re-filtered by keyword — and republishes each at /api/feeds/<name>. Runs automatically at the start of every scheduled ingest run (10am/1pm/5pm Warsaw, workdays), so ingest always reads freshly generated XML. A feed is only ingested once it has been added to Sources; manage feeds, see per-feed status and add them to Sources at /admin/scraped-feeds."
-            controls={
-              <RunFeedButton
-                label="Run"
-                onDone={(result: RunFeedResult) => flash(
-                  'feeds',
-                  `${result.succeeded}/${result.processed} source${result.processed !== 1 ? 's' : ''} refreshed${result.failed ? `, ${result.failed} failed` : ''}.`,
-                  result.failed ? 'error' : 'ok',
-                )}
-              />
-            }
-          >
-            {status('feeds')}
-          </ActionRow>
-          <ActionRow
             title="Run ingest"
             summary="Collect sources, process Fact Flow and refresh article suggestions."
-            description="Collects RSS source evidence, matches events, creates Fact Flow items, publishes eligible facts from sources with Auto enabled, and refreshes article suggestions. When the GitHub token is configured, the run happens on GitHub Actions and finishes even if you close this page; otherwise keep this page open until processing finishes. The same stages run at 10am, 1pm and 5pm Warsaw time on weekdays. Full article generation and publication are manual from Source candidates."
+            description="Refreshes every generated feed (on GitHub runs; per-feed controls live at /admin/scraped-feeds), collects RSS source evidence, matches events, creates Fact Flow items, publishes eligible facts from sources with Auto enabled, and refreshes article suggestions. When the GitHub token is configured, the run happens on GitHub Actions and finishes even if you close this page; otherwise keep this page open until processing finishes. The same stages run at 10am, 1pm and 5pm Warsaw time on weekdays. Full article generation and publication are manual from Source candidates."
             controls={
               <Button
                 size="sm"
