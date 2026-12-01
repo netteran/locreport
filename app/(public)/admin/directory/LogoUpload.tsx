@@ -69,42 +69,46 @@ export function LogoUpload({ slug, currentUrl, onUploaded }: Props) {
     if (file) upload(file)
   }, [upload])
 
+  const hint = uploading ? 'Uploading…' : currentUrl ? 'Replace' : 'Add logo'
+
   return (
     <div className="admin-directory-logo">
-      <span className="admin-directory-field-label">Logo</span>
-      <div className="admin-directory-logo-controls">
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={onFileChange}
-        />
-        <button
-          className="admin-directory-logo-picker"
-          type="button"
-          disabled={uploading}
-          data-drag-over={dragOver}
-          onDragOver={e => { e.preventDefault(); setDragOver(true) }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={onDrop}
-          onClick={() => inputRef.current?.click()}
-          aria-describedby="directory-logo-limit"
-        >
-          {currentUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={currentUrl} alt="" />
-          ) : (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect x="3" y="3" width="18" height="18" rx="2" />
-              <circle cx="8.5" cy="8.5" r="1.5" />
-              <path d="m3 17 5-5 4 4 4-5 5 6" />
-            </svg>
-          )}
-          {uploading ? 'Uploading…' : currentUrl ? 'Replace logo' : 'Choose logo'}
-        </button>
-        <span className="admin-directory-logo-limit" id="directory-logo-limit">Image up to 2 MB</span>
-      </div>
+      <span className="admin-directory-field-label" id="directory-logo-label">Logo</span>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={onFileChange}
+      />
+      <button
+        className="admin-directory-logo-picker"
+        type="button"
+        disabled={uploading}
+        data-drag-over={dragOver}
+        data-has-logo={Boolean(currentUrl)}
+        onDragOver={e => { e.preventDefault(); setDragOver(true) }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={onDrop}
+        onClick={() => inputRef.current?.click()}
+        aria-label={uploading ? 'Uploading logo' : currentUrl ? 'Replace logo' : 'Choose logo'}
+        aria-describedby="directory-logo-limit"
+      >
+        {currentUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={currentUrl} alt="" />
+        ) : (
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <circle cx="8.5" cy="8.5" r="1.5" />
+            <path d="m3 17 5-5 4 4 4-5 5 6" />
+          </svg>
+        )}
+        <span>{hint}</span>
+      </button>
+      <span className="admin-directory-logo-limit" id="directory-logo-limit">
+        {slug ? 'PNG or JPG · 2 MB' : 'Enter a name first'}
+      </span>
       {error && <p className="admin-directory-logo-error" role="alert">{error}</p>}
     </div>
   )

@@ -29,6 +29,13 @@ const EMPTY_FORM = {
 
 type FormState = typeof EMPTY_FORM
 
+// Lets the editor type "example.com"; the field still needs a full URL.
+function withScheme(url: string) {
+  const trimmed = url.trim()
+  if (!trimmed || /^[a-z][a-z\d+.-]*:/i.test(trimmed)) return trimmed
+  return `https://${trimmed.replace(/^\/+/, '')}`
+}
+
 function slugify(name: string) {
   return name
     .toLowerCase()
@@ -128,6 +135,7 @@ export default function AdminDirectoryPage() {
 
     const payload = {
       ...form,
+      website: withScheme(form.website),
       founded: form.founded ? parseInt(form.founded, 10) : null,
       tags: form.tags.split(',').map(t => t.trim()).filter(Boolean),
     }
@@ -165,6 +173,8 @@ export default function AdminDirectoryPage() {
     await fetch(`/api/directory/${slug}`, { method: 'DELETE' })
     load()
   }
+
+  const knownTypes = Array.from(new Set(entries.map(e => e.type?.trim()).filter((t): t is string => !!t))).sort()
 
   const filtered = entries.filter(e => {
     const matchesCat = filterCat === 'all' || e.category === filterCat
@@ -212,76 +222,62 @@ export default function AdminDirectoryPage() {
             <h2 id="directory-form-title">
               {editingSlug ? `Editing ${form.name}` : 'Add company'}
             </h2>
-            <span>* Required</span>
+            <span><b aria-hidden="true">*</b> Required</span>
           </div>
           <form onSubmit={submit} className="admin-directory-form">
-            <label className="admin-directory-field">
-              <span>Company or tool name *</span>
-              <Input
-                value={form.name}
-                onChange={e => set('name', e.target.value)}
-                required
+            <div className="admin-directory-identity">
+              <LogoUpload
+                slug={form.slug}
+                currentUrl={form.logo_url || undefined}
+                onUploaded={url => set('logo_url', url)}
               />
-            </label>
-            <label className="admin-directory-field">
-              <span>Website *</span>
-              <Input
-                type="url"
-                placeholder="https://example.com"
-                value={form.website}
-                onChange={e => set('website', e.target.value)}
-                required
-              />
-            </label>
-            <label className="admin-directory-field admin-directory-field--short">
-              <span>Category</span>
-              <select value={form.category} onChange={e => set('category', e.target.value)}>
-                {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-              </select>
-            </label>
-            <label className="admin-directory-field admin-directory-field--short">
-              <span>Type</span>
-              <Input
-                placeholder="e.g. SaaS, LSP"
-                value={form.type}
-                onChange={e => set('type', e.target.value)}
-              />
-            </label>
-            <LogoUpload
-              slug={form.slug}
-              currentUrl={form.logo_url || undefined}
-              onUploaded={url => set('logo_url', url)}
-            />
-            <label className="admin-directory-field">
-              <span>Listing description *</span>
-              <textarea
-                value={form.description}
-                onChange={e => set('description', e.target.value)}
-                rows={3}
-                required
-              />
-            </label>
-            <label className="admin-directory-field">
-              <span>Profile description</span>
-              <textarea
-                value={form.long_description}
-                onChange={e => set('long_description', e.target.value)}
-                rows={3}
-              />
-            </label>
-
-            <details className="admin-directory-details">
-              <summary>Additional details</summary>
-              <div className="admin-directory-details-fields">
-                <label className="admin-directory-field">
-                  <span>URL slug</span>
+              <div className="admin-directory-grid">
+                <div className="admin-directory-field admin-directory-field--wide">
+                  <span className="admin-directory-label-row">
+                    <label htmlFor="directory-name">Company or tool name <b aria-hidden="true">*</b></label>
+                    {form.slug && <small className="admin-directory-hint" id="directory-slug-preview">/directory/{form.slug}</small>}
+                  </span>
                   <Input
-                    placeholder="Generated from the name"
-                    value={form.slug}
-                    onChange={e => set('slug', e.target.value)}
+                    id="directory-name"
+                    placeholder="e.g. Acme Translate"
+                    value={form.name}
+                    onChange={e => set('name', e.target.value)}
+                    aria-describedby={form.slug ? 'directory-slug-preview' : undefined}
+                    autoComplete="off"
+                    required
+                  />
+                </div>
+                <label className="admin-directory-field admin-directory-field--wide">
+                  <span>Website <b aria-hidden="true">*</b></span>
+                  <Input
+                    inputMode="url"
+                    placeholder="example.com (https:// is added)"
+                    value={form.website}
+                    onChange={e => set('website', e.target.value)}
+                    onBlur={e => set('website', withScheme(e.target.value))}
+                    autoComplete="off"
+                    required
                   />
                 </label>
-                <label className="admin-directory-field admin-directory-field--short">
+                <label className="admin-directory-field">
+                  <span>Category</span>
+                  <select value={form.category} onChange={e => set('category', e.target.value)}>
+                    {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                  </select>
+                </label>
+                <label className="admin-directory-field">
+                  <span>Type</span>
+                  <Input
+                    placeholder="e.g. SaaS, LSP"
+                    list="directory-types"
+                    value={form.type}
+                    onChange={e => set('type', e.target.value)}
+                  />
+                  <datalist id="directory-types">
+                    {knownTypes.map(t => <option key={t} value={t} />)}
+                  </datalist>
+                </label>
+                <label className="admin-directory-field">
                   <span>Headquarters</span>
                   <Input
                     placeholder="e.g. Berlin, Germany"
@@ -289,17 +285,72 @@ export default function AdminDirectoryPage() {
                     onChange={e => set('hq', e.target.value)}
                   />
                 </label>
-                <label className="admin-directory-field admin-directory-field--short">
+                <label className="admin-directory-field">
                   <span>Founded year</span>
                   <Input
                     type="number"
+                    inputMode="numeric"
+                    max={new Date().getFullYear()}
+                    placeholder="e.g. 2012"
                     value={form.founded}
                     onChange={e => set('founded', e.target.value)}
                   />
                 </label>
+              </div>
+            </div>
+
+            <div className="admin-directory-descriptions">
+              <div className="admin-directory-field">
+                <span className="admin-directory-label-row">
+                  <label htmlFor="directory-description">Listing description <b aria-hidden="true">*</b></label>
+                  <small className="admin-directory-count" >{form.description.trim().length} characters</small>
+                </span>
+                <textarea
+                  id="directory-description"
+                  value={form.description}
+                  onChange={e => set('description', e.target.value)}
+                  placeholder="One or two sentences for the directory card."
+                  rows={3}
+                  required
+                />
+              </div>
+              <div className="admin-directory-field">
+                <span className="admin-directory-label-row">
+                  <label htmlFor="directory-long-description">Profile description</label>
+                  <small className="admin-directory-count">Optional</small>
+                </span>
+                <textarea
+                  id="directory-long-description"
+                  value={form.long_description}
+                  onChange={e => set('long_description', e.target.value)}
+                  placeholder="A fuller paragraph for the company page and The Weekly."
+                  rows={3}
+                />
+              </div>
+            </div>
+
+            <details className="admin-directory-details">
+              <summary>
+                More options
+                <span>URL slug, address, tags</span>
+              </summary>
+              <div className="admin-directory-details-fields">
+                <div className="admin-directory-field">
+                  <label htmlFor="directory-slug">URL slug</label>
+                  <div className="admin-directory-prefixed">
+                    <span aria-hidden="true">/directory/</span>
+                    <Input
+                      id="directory-slug"
+                      placeholder="generated-from-the-name"
+                      value={form.slug}
+                      onChange={e => set('slug', e.target.value)}
+                    />
+                  </div>
+                </div>
                 <label className="admin-directory-field">
                   <span>Full address</span>
                   <Input
+                    placeholder="Street, city, country"
                     value={form.address}
                     onChange={e => set('address', e.target.value)}
                   />
@@ -307,7 +358,7 @@ export default function AdminDirectoryPage() {
                 <label className="admin-directory-field">
                   <span>Tags</span>
                   <Input
-                    placeholder="e.g. tms, api, enterprise"
+                    placeholder="Comma-separated, e.g. tms, api"
                     value={form.tags}
                     onChange={e => set('tags', e.target.value)}
                   />
@@ -317,7 +368,7 @@ export default function AdminDirectoryPage() {
 
             <div className="admin-directory-form-footer">
               {message && (
-                <p role="status" style={{ color: message.includes('added') || message.includes('updated') ? 'var(--accent)' : 'red' }}>
+                <p role="status" data-ok={message.includes('added') || message.includes('updated')}>
                   {message}
                 </p>
               )}
