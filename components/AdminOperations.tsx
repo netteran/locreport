@@ -2,7 +2,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
-import { IngestButton, type IngestResult } from '@/components/IngestButton'
+import { IngestButton, type IngestResult, type GithubIngestResult } from '@/components/IngestButton'
 import { IngestDetails } from '@/components/IngestDetails'
 import type { IngestSourceResult } from '@/lib/ingestReport'
 import { BackfillEmbeddingsButton } from '@/components/BackfillEmbeddingsButton'
@@ -243,7 +243,7 @@ export function AdminOperations({ area }: { area: 'daily' | 'monthly' | 'facts' 
           <ActionRow
             title="Run ingest"
             summary="Collect sources, process Fact Flow and refresh article suggestions."
-            description="Collects RSS source evidence, matches events, creates Fact Flow items, publishes eligible facts from sources with Auto enabled, and refreshes article suggestions. Keep this page open until processing finishes. The same stages run at 10am, 1pm and 5pm Warsaw time on weekdays. Full article generation and publication are manual from Source candidates."
+            description="Collects RSS source evidence, matches events, creates Fact Flow items, publishes eligible facts from sources with Auto enabled, and refreshes article suggestions. When the GitHub token is configured, the run happens on GitHub Actions and finishes even if you close this page; otherwise keep this page open until processing finishes. The same stages run at 10am, 1pm and 5pm Warsaw time on weekdays. Full article generation and publication are manual from Source candidates."
             controls={
               <Button
                 size="sm"
@@ -262,7 +262,16 @@ export function AdminOperations({ area }: { area: 'daily' | 'monthly' | 'facts' 
                   <>
                     <IngestButton
                       label="Confirm"
-                      onDone={(result: IngestResult) => {
+                      onDone={(outcome: IngestResult | GithubIngestResult) => {
+                        if ('github' in outcome) {
+                          // The button keeps showing the run and its link; just reflect the outcome here.
+                          const ok = outcome.github.conclusion === 'success'
+                          flash('ingest', ok
+                            ? 'GitHub ingest run finished. New sources and Fact Flow updates are on Source candidates.'
+                            : `GitHub ingest run ended: ${outcome.github.conclusion ?? 'unknown'}. Open the run log for details.`, ok ? 'ok' : 'error')
+                          return
+                        }
+                        const result = outcome
                         setIngestSources(result.source_results ?? null)
                         setConfirm(null)
                         const issues = [...result.errors, ...result.research.errors]

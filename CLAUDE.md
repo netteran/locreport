@@ -223,6 +223,7 @@ Several tools and other sections use co-located client components:
 | Endpoint | Method | Purpose |
 |---|---|---|
 | `/api/ingest` | GET/POST | RSS fetch → draft creation |
+| `/api/ingest/github` | GET/POST | Admin-only. POST starts `ingest.yml` on GitHub Actions via `workflow_dispatch` (`{source_ids?}` → the workflow's `sources` input); each dispatch carries a random `request_id` that `ingest.yml` puts in the run title (`run-name`); GET `?request_id=`/`?run_id=` reports that run's status. Answers **501 `{fallback:true}`** when `GITHUB_WORKFLOW_TOKEN` is unset, and the Ingest buttons then run in the browser as before. See Manual ingest on GitHub below |
 | `/api/market-quotes` | GET/POST | POST: fetch ticker prices + history from Yahoo Finance, upsert to `market_quotes` table (admin session or CRON_SECRET). GET: read cached quotes |
 | `/api/llm-pricing` | GET/POST | POST: fetch current per-token pricing from OpenRouter, upsert to `llm_pricing_quotes`/`llm_pricing_history` (admin session or CRON_SECRET). GET: read cached pricing + history |
 | `/api/monthly-report` | POST | Generate monthly synthesis via OpenAI |
@@ -989,6 +990,8 @@ OPENAI_API_KEY                — OpenAI API key
 RESEND_API_KEY                — Resend email service key
 CRON_SECRET                   — Secret to authenticate cron requests
 GEMINI_API_KEY                — Google AI Studio key; podcast sources only (lib/gemini.ts)
+GITHUB_WORKFLOW_TOKEN         — Optional. GitHub token with Actions read+write on the repo; lets the /admin Ingest buttons run on GitHub
+GITHUB_WORKFLOW_REPO / GITHUB_WORKFLOW_REF — Optional overrides (default netteran/locreport, main)
 DIGEST_FROM_EMAIL             — Optional digest sender (falls back to Resend onboarding address until locreport.com is verified in Resend)
 ```
 
@@ -1172,6 +1175,23 @@ both, and isn't rate-capped, so the feed generator moved into `ingest.yml` and `
 systems.
 
 Monthly reports are triggered manually from the admin dashboard.
+
+### Manual ingest on GitHub (2026-12-01)
+
+The **Run ingest** button on `/admin` and the **Ingest** / **Ingest batch N** buttons on `/admin/sources`
+used to run collection and then Fact Flow matching as a loop driven by the browser tab
+(`lib/manualResearch.ts`). Closing the tab, locking a phone or another run holding the research lock left
+collected sources stuck at `processing_status = 'pending'` with no event or fact — the cause of the
+"why did these sources produce no Fact Flow events" report on 2026-12-01. With `GITHUB_WORKFLOW_TOKEN` set,
+`components/IngestButton.tsx` instead POSTs `/api/ingest/github`, which dispatches `ingest.yml` with the
+chosen source ids, and the button polls the run (`lib/githubIngest.ts`) and links to it. The work happens
+on GitHub, so it finishes regardless of the page, and Vercel does the same function calls it already did.
+A scoped run (`sources` input set) skips the all-source feed refresh and podcast steps, and passes the ids
+to `/api/ingest?sources=` and to `/api/research/process` as `source_ids`. The input is passed via env and
+validated as UUIDs before use. Dispatched runs share the `research-ingest` concurrency group, so one started
+while a scheduled run is in progress queues behind it. Manual starts are not subject to GitHub's schedule
+delays (scheduled runs were starting 10–14 h late in late Nov 2026). Without the token, the old browser
+path still runs. Podcast rows' Ingest button is unchanged.
 
 ---
 

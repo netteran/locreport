@@ -1,4 +1,7 @@
 name: Ingest
+# A manual run started from /admin carries a request id in its title, so the
+# dashboard can follow exactly that run (lib/githubIngest.ts).
+run-name: ${{ inputs.request_id && format('Ingest {0}', inputs.request_id) || 'Ingest' }}
 concurrency:
   group: research-ingest
   cancel-in-progress: false
@@ -13,6 +16,15 @@ on:
     - cron: '17 15 * * 1-5' # 17:17 CEST
     - cron: '17 16 * * 1-5' # 17:17 CET
   workflow_dispatch:
+    inputs:
+      sources:
+        description: Comma-separated rss_sources ids to collect and match (blank = every active source)
+        required: false
+        default: ''
+      request_id:
+        description: Set by the dashboard to find this run again (leave blank)
+        required: false
+        default: ''
 
 jobs:
   ingest:
@@ -23,11 +35,18 @@ jobs:
     env:
       CRON_SECRET: ${{ secrets.CRON_SECRET }}
       VERCEL_AUTOMATION_SECRET: ${{ secrets.VERCEL_AUTOMATION_SECRET }}
+      # Set by the /admin Ingest buttons through /api/ingest/github. Passed as an
+      # env var (never interpolated into scripts) and validated before use.
+      SOURCES: ${{ inputs.sources }}
     steps:
       - name: Check DST offset
         id: dst
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ -n "$SOURCES" ] && ! printf '%s' "$SOURCES" | grep -Eq '^[0-9a-fA-F-]{36}(,[0-9a-fA-F-]{36})*$'; then
+              echo "::error::The sources input must be comma-separated source UUIDs."
+              exit 1
+            fi
             echo "proceed=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -64,7 +83,7 @@ jobs:
       # failures in its JSON body. Mark partial failures red while the explicit
       # conditions below still collect other feeds and process saved research.
       - name: Refresh generated feeds
-        if: steps.dst.outputs.proceed == 'true'
+        if: steps.dst.outputs.proceed == 'true' && env.SOURCES == ''
         run: |
           : "${VERCEL_AUTOMATION_SECRET:?Add the VERCEL_AUTOMATION_SECRET repository secret}"
           if RESPONSE="$(curl --silent --show-error --fail-with-body --max-time 300 -X POST https://locreport.com/api/scraped-sources/run \
@@ -108,7 +127,9 @@ jobs:
         if: ${{ !cancelled() && steps.dst.outputs.proceed == 'true' }}
         run: |
           : "${VERCEL_AUTOMATION_SECRET:?Add the VERCEL_AUTOMATION_SECRET repository secret}"
-          if RESPONSE="$(curl --silent --show-error --fail-with-body --max-time 300 -X POST https://locreport.com/api/ingest \
+          URL="https://locreport.com/api/ingest"
+          if [ -n "${SOURCES:-}" ]; then URL="$URL?sources=$SOURCES"; fi
+          if RESPONSE="$(curl --silent --show-error --fail-with-body --max-time 300 -X POST "$URL" \
             -H "Authorization: Bearer $CRON_SECRET" \
             -H "x-automation-secret: $VERCEL_AUTOMATION_SECRET" \
             -H "Content-Type: application/json")"; then
@@ -135,7 +156,7 @@ jobs:
       # Only episodes after each source's ignore_before baseline are touched.
       # Never fails the job — a podcast problem must not mark ingest red.
       - name: Podcasts (auto)
-        if: ${{ !cancelled() && steps.dst.outputs.proceed == 'true' }}
+        if: ${{ !cancelled() && steps.dst.outputs.proceed == 'true' && env.SOURCES == '' }}
         continue-on-error: true
         run: |
           for i in 1 2 3 4 5 6; do
@@ -162,12 +183,14 @@ jobs:
       - name: Match events and publish trusted Fact Flow items
         if: ${{ !cancelled() && steps.dst.outputs.proceed == 'true' }}
         run: |
-          for i in 1 2 3 4 5; do
+          BODY='{}'
+          if [ -n "${SOURCES:-}" ]; then BODY="$(jq -cn --arg s "$SOURCES" '{source_ids: ($s | split(","))}')"; fi
+          for i in $(seq 1 12); do
             : "${VERCEL_AUTOMATION_SECRET:?Add the VERCEL_AUTOMATION_SECRET repository secret}"
             if RESPONSE="$(curl --silent --show-error --fail-with-body --max-time 300 -X POST https://locreport.com/api/research/process \
               -H "Authorization: Bearer $CRON_SECRET" \
               -H "x-automation-secret: $VERCEL_AUTOMATION_SECRET" \
-              -H "Content-Type: application/json")"; then
+              -H "Content-Type: application/json" -d "$BODY")"; then
               if ! printf '%s' "$RESPONSE" | jq -e -s 'length == 1 and (.[0] | type == "object")' >/dev/null 2>&1; then
                 echo "::error::Expected a JSON object; check Vercel Firewall for a security challenge."
                 exit 1
