@@ -3,7 +3,6 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { ContentBadge } from './ContentBadge'
-import { HomeFeedAd } from './HomeFeedAd'
 import { AdvertiseBanner } from './AdvertiseBanner'
 import { HomeLogoTicker } from './HomeLogoTicker'
 import { CONTENT_TYPES, CONTENT_TAXONOMY, type ContentFilter, type ContentType } from '@/lib/contentTaxonomy'
@@ -35,18 +34,15 @@ function updateCanonical(page: number) {
   if (link) link.href = SITE_URL + feedPagePath(page)
 }
 
-/** The in-grid AdSense unit follows this many cards: two rows of the desktop grid. */
-const STORIES_AD_AFTER = 6
-
 /** Class + style for an image's wrapper, adding the "whole image" backdrop when chosen. */
 function framedBox(className: string, post: FeedPost) {
   const box = imageFrameBox(post.imageFrame, post.imageUrl ?? '')
   return { className: box.className ? `${className} ${box.className}` : className, style: box.style }
 }
 
-function PostCard({ post, order }: { post: FeedPost; order?: number }) {
+function PostCard({ post }: { post: FeedPost }) {
   return (
-    <article className="editorial-home__card" style={order === undefined ? undefined : { order }}>
+    <article className="editorial-home__card">
       {post.imageUrl && (
         <Link href={post.href} aria-hidden="true" tabIndex={-1} {...framedBox('editorial-home__card-image', post)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -194,9 +190,6 @@ export function ContentFeed({ initial, archiveType, companion }: Props) {
 
   const featured = initialPage === 1 && !archiveType
   const cards = featured ? feed.posts.slice(1) : feed.posts
-  // Cards take even `order` values; the ad's odd `order` (set per breakpoint in
-  // homepage.css) drops it after the second row whatever the column count.
-  const showStoriesAd = featured && cards.length > 1
   const showEmpty = !feed.posts.length && (!featured || filter !== 'all')
 
   return (
@@ -223,21 +216,13 @@ export function ContentFeed({ initial, archiveType, companion }: Props) {
         </>
       )}
       <section className="editorial-home__below" aria-label="Stories" aria-busy={pending !== null}>
-        {archiveType && <HomeFeedAd placement="home-briefing" />}
         {cards.length > 0 && (
           <>
             <div className="editorial-home__section-heading">
               <h2>{featured ? 'More stories' : 'Stories'}</h2>
             </div>
             <div className="editorial-home__analysis-grid">
-              {cards.map((post, index) => (
-                <PostCard key={post.id} post={post} order={showStoriesAd ? index * 2 : undefined} />
-              )).flatMap((card, index) => showStoriesAd && index === STORIES_AD_AFTER - 1
-                ? [card, <div key="stories-ad" className="editorial-home__grid-ad"><HomeFeedAd placement="home-stories" /></div>]
-                : [card])}
-              {showStoriesAd && cards.length < STORIES_AD_AFTER && (
-                <div className="editorial-home__grid-ad"><HomeFeedAd placement="home-stories" /></div>
-              )}
+              {cards.map(post => <PostCard key={post.id} post={post} />)}
             </div>
           </>
         )}

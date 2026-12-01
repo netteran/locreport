@@ -62,8 +62,7 @@ async function checkStaticRoutes() {
   for (const path of ['/briefs/', '/analysis/', '/reports/']) {
     const $ = await html(path)
     assert.equal($('link[rel="canonical"]').attr('href'), site + path)
-    assert.equal($(leadAd).length, 1, path)
-    assert.equal($(`.public-page-heading + section > ${leadAd}:first-child`).length, 1, path)
+    assert.equal($(leadAd).length, 0, path)
   }
 
   for (const [path, section, schema, label, colors] of [

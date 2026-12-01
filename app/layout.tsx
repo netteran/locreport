@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Script from 'next/script'
 import { Analytics } from '@vercel/analytics/next'
-import { ADSENSE_CLIENT, siteJsonLd, SITE_DESCRIPTION, SITE_URL } from '@/lib/seo'
+import { siteJsonLd, SITE_DESCRIPTION, SITE_URL } from '@/lib/seo'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -13,7 +13,6 @@ export const metadata: Metadata = {
   },
   description: SITE_DESCRIPTION,
   metadataBase: new URL(SITE_URL),
-  other: { 'google-adsense-account': ADSENSE_CLIENT },
   applicationName: 'LocReport',
   icons: {
     icon: '/icon.png',
@@ -74,6 +73,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </Script>
         {children}
         <Analytics />
+        {/* Infolinks: kept as plain tags at the very end of <body>, exactly as Infolinks supplies them. */}
+        <script
+          type="text/javascript"
+          dangerouslySetInnerHTML={{ __html: ' var infolinks_pid = 3450134; var infolinks_wsid = 0; ' }}
+        />
+        <script type="text/javascript" src="//resources.infolinks.com/js/infolinks_main.js" />
       </body>
     </html>
   )

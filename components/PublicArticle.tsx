@@ -1,7 +1,5 @@
 import { notFound, permanentRedirect } from 'next/navigation'
 import { createPublicClient } from '@/lib/supabase/server'
-import { DisplayAd } from '@/components/HomeFeedAd'
-import { splitArticleForAd } from '@/lib/articleAd'
 import AdminEditLink from '@/components/AdminEditLink'
 import { cache } from 'react'
 import { SITE_URL, ORG_ID, WEBSITE_ID, breadcrumbJsonLd, serializeJsonLd } from '@/lib/seo'
@@ -79,7 +77,6 @@ export async function PublicArticle({ slug, contentType }: { slug: string; conte
   const rawHtml = marked.parse(body) as string
   // Add target/_blank + rel=noopener to all external links in rendered content
   const html = rawHtml.replace(/<a (href="https?:\/\/)/g, '<a target="_blank" rel="noopener" $1')
-  const articleParts = splitArticleForAd(html)
   const date = new Date(a.published_at).toLocaleDateString('en-US', {
     year: 'numeric', month: 'long', day: 'numeric',
   })
@@ -206,18 +203,7 @@ export async function PublicArticle({ slug, contentType }: { slug: string; conte
           </figure>
         )}
 
-        {articleParts ? (
-          <div className="post-content">
-            <div dangerouslySetInnerHTML={{ __html: articleParts.before }} />
-            <DisplayAd
-              key={a.id}
-              placement="article-inline"
-            />
-            <div dangerouslySetInnerHTML={{ __html: articleParts.after }} />
-          </div>
-        ) : (
-          <div className="post-content" dangerouslySetInnerHTML={{ __html: html }} />
-        )}
+        <div className="post-content" dangerouslySetInnerHTML={{ __html: html }} />
 
         {segments.length > 0 && (
           <div className="post-segments">
