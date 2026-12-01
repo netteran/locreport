@@ -299,7 +299,8 @@ test('generation repairs unsupported citations once before saving a validated dr
   assert.match(repair, /https:\/\/publisher.test\/pricing/)
   assert.match(repair, /Remove any claim/)
   assert.equal(db.inserts.length, 1)
-  assert.match(db.inserts[0].content, /^# October 2026 Localization Industry Report/)
+  // The route reports on the month before today, so the expected heading moves with the calendar.
+  assert.ok(db.inserts[0].content.startsWith(`# ${monthly.monthlyPeriod().label} Localization Industry Report`))
   assert.equal(db.inserts[0].status, 'pending')
 })
 
