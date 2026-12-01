@@ -969,13 +969,11 @@ anywhere; it needs no shared provider, so Server Components can host a trigger.
   static house banner offering the space to sponsors — deliberately prominent (owner's call, 2026-11-26): tinted
   surface, accent border and label, solid pill CTA (links to `/contact?subject=Advertising on LocReport`).
   Replace it with the sponsor's creative once booked; keep it plain markup so the homepage stays cached.
-- **AdSense** (`HomeFeedAd placement="home-stories"`): one unit inside the "More stories" grid, after the
-  second row, at its original 728px leaderboard width (centred; the grid cell spans the row, the ad does not
-  stretch). Cards get even inline `order`s and the ad an odd one per breakpoint in `homepage.css` (11 / 7 / 3
-  for 3 / 2 / 1 columns), so it lands after two rows whatever the column count, also after Load More.
-  When unfilled it collapses out of grid flow rather than `display:none`: HomeFeedAd measures its width and
-  would unmount at 0. There is no ad after Load More any more.
-- Archive pages (`/briefs/`, `/analysis/`, `/reports/`) keep their `home-briefing` AdSense unit at the top.
+- **Infolinks** replaced Google AdSense on 2026-12-01 (owner's call). The Infolinks snippet (two plain
+  `<script>` tags, `infolinks_pid = 3450134`) sits at the end of `<body>` in `app/layout.tsx`, so it loads on
+  every page; Infolinks places its own in-text/display units. All AdSense code is gone: `HomeFeedAd`/`DisplayAd`,
+  the in-grid, archive and in-article slots, `lib/articleAd.ts`, `ADSENSE_CLIENT`, the
+  `google-adsense-account` meta tag and `public/ads.txt`. Don't reintroduce fixed ad slots without the owner asking.
 
 **TailwindCSS 4:** Configured through PostCSS. Custom CSS vars integrate with Tailwind utility classes.
 

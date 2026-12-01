@@ -20,8 +20,6 @@ const previews = 'work/reading-preview'
       const context = await browser.newContext({ colorScheme: theme, reducedMotion: 'reduce' })
       await context.route('**/*', route => ['127.0.0.1', 'localhost'].includes(new URL(route.request().url()).hostname)
         ? route.continue() : route.abort())
-      await context.route(/^https:\/\/pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js/, route =>
-        route.fulfill({ contentType: 'application/javascript', body: 'window.adsbygoogle ||= []' }))
       const page = await context.newPage()
       await page.addInitScript(() => localStorage.setItem('locreport.digest', JSON.stringify({ status: 'dismissed', at: Date.now() })))
       page.setDefaultTimeout(20000)
@@ -42,13 +40,6 @@ const previews = 'work/reading-preview'
         await page.locator('.editorial-home__image img').evaluate(image => image.decode())
         assert.equal(await page.locator('.home-logo-ticker + .advertise-banner').count(), 1, 'the advertise banner follows the logo ticker')
         assert.equal(await page.locator('[data-ad-placement="home-briefing"], [data-ad-placement="home-feed"]').count(), 0)
-        const storiesAd = page.locator('.editorial-home__analysis-grid > .editorial-home__grid-ad')
-        assert.equal(await storiesAd.count(), 1, 'one AdSense unit sits inside the stories grid')
-        const adUnit = storiesAd.locator('ins.adsbygoogle')
-        await adUnit.evaluate(ad => {
-          ad.dataset.adStatus = 'filled'
-          ad.style.height = '112px'
-        })
         const dimensions = await page.evaluate(() => {
           const rect = selector => document.querySelector(selector).getBoundingClientRect()
           const lead = rect('.editorial-home__lead')
@@ -61,12 +52,6 @@ const previews = 'work/reading-preview'
           const photo = rect('.editorial-home__image img')
           const ad = rect('.advertise-banner')
           const logos = rect('.home-logo-ticker')
-          const cards = [...document.querySelectorAll('.editorial-home__card')].map(card => card.getBoundingClientRect())
-          const columns = new Set(cards.map(card => Math.round(card.left))).size
-          const storiesAd = rect('.editorial-home__grid-ad')
-          const storiesAdUnit = rect('.editorial-home__grid-ad .home-ad-reservation')
-          const grid = rect('.editorial-home__analysis-grid')
-          const above = cards.filter(card => card.bottom <= storiesAd.top + 1).length
           const logoTrack = document.querySelector('.home-logo-ticker__track')
           return {
             beside: flow.left >= lead.right && Math.abs(flow.top - lead.top) < 1,
@@ -74,10 +59,6 @@ const previews = 'work/reading-preview'
             cardsEndTogether: Math.abs(flow.bottom - lead.bottom) < 1,
             adBelowLogos: ad.top >= logos.bottom,
             adCentered: Math.abs(ad.left + ad.right - document.documentElement.clientWidth) < 1,
-            storiesAdAfterTwoRows: above === Math.min(cards.length, columns * 2),
-            storiesAdOriginalWidth: storiesAdUnit.width <= 728.5
-              && Math.abs(storiesAdUnit.width - Math.min(728, grid.width)) < 1
-              && Math.abs((storiesAdUnit.left - grid.left) - (grid.right - storiesAdUnit.right)) < 1,
             logosBelowCards: logos.top >= Math.max(flow.bottom, lead.bottom),
             logosFillPage: Math.abs(logos.left - lead.left) < 1 && Math.abs(logos.right - Math.max(lead.right, flow.right)) < 1,
             logosRespectReducedMotion: getComputedStyle(logoTrack).animationName === 'none',
@@ -95,8 +76,6 @@ const previews = 'work/reading-preview'
         if (width >= 1024) assert.ok(dimensions.cardsEndTogether, 'the featured article and Fact Flow end together')
         assert.ok(dimensions.logosBelowCards && dimensions.logosFillPage, 'the logo ticker spans the main container below both cards')
         assert.ok(dimensions.adBelowLogos && dimensions.adCentered, 'the advertise banner is centered below the logo ticker')
-        assert.ok(dimensions.storiesAdAfterTwoRows, 'the AdSense unit follows the second row of stories')
-        assert.ok(dimensions.storiesAdOriginalWidth, 'the AdSense unit keeps its original width, centred in the grid')
         assert.ok(dimensions.logosRespectReducedMotion, 'the ticker honors reduced motion')
         if (width <= 690) assert.ok(dimensions.mobileImageOrder, 'the mobile lead image sits between the headline and summary')
         else assert.ok(dimensions.imageFillsColumn, 'the lead image fills its side from top to bottom')
