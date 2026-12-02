@@ -163,7 +163,7 @@ vercel.json              — Build config + 301 redirects. No `crons` key: sched
 
 | Path | File | Notes |
 |---|---|---|
-| `/` | `page.tsx` | Thin advertise strip → filter tabs → lead story beside a Fact Flow panel → scrolling "Sources we follow" ticker → "More stories" grid (via `components/ContentFeed.tsx`) → The Weekly signup → Monthly Report + Tools. Styled by `app/(public)/homepage.css` on the reader palette in `public-theme.css` — see Design System below. |
+| `/` | `page.tsx` | Filter tabs → lead story beside a Fact Flow panel → scrolling "Sources we follow" ticker → "More stories" grid (via `components/ContentFeed.tsx`) → The Weekly signup → Monthly Report + Tools. Styled by `app/(public)/homepage.css` on the reader palette in `public-theme.css` — see Design System below. |
 | `/articles` | `articles/page.tsx` | All articles — server-side filters + pagination via URL params (`topic`, `impact`, `category`, `from`, `to`, `sort`, `page`) |
 | `/articles/[slug]` | `articles/[...slug]/page.tsx` | Article detail, 7-day ISR revalidation (see ISR write budget) |
 | `/intelligence` | `intelligence/page.tsx` | Signals dashboard + stats |
@@ -966,13 +966,9 @@ anywhere; it needs no shared provider, so Server Components can host a trigger.
 
 ### Homepage ad slots
 
-- **Top strip** (very top of the homepage, between the site menu and the All / Briefs / Analysis / Reports tabs):
-  `components/AdvertiseBanner.tsx`, a thin one-line house strip offering the space to sponsors (owner's call,
-  2026-12-02, replacing the larger boxed "Your brand here" card that sat under the logo ticker): hairline
-  border on `--surface`, mono "Advertise" label, muted pitch line, accent text link to
-  `/contact?subject=Advertising on LocReport`. On phones the pitch shortens to "Your brand here". Shown on the
-  first homepage page only (not `/page/N/` or archives). Replace its copy/link with the sponsor's once booked;
-  keep it plain markup so the homepage stays cached.
+- **No house advertise slot.** The boxed "Your brand here" card and the thin top strip that replaced it
+  (`AdvertiseBanner.tsx`) were both removed on 2026-12-02 at the owner's request. Don't add an advertise
+  banner back without the owner asking.
 - **Infolinks** replaced Google AdSense on 2026-12-01 (owner's call). The Infolinks snippet (two plain
   `<script>` tags, `infolinks_pid = 3450134`) sits at the end of `<body>` in `app/layout.tsx`, so it loads on
   every page; Infolinks places its own in-text/display units. All AdSense code is gone: `HomeFeedAd`/`DisplayAd`,

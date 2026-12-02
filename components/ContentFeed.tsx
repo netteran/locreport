@@ -3,7 +3,6 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { ContentBadge } from './ContentBadge'
-import { AdvertiseBanner } from './AdvertiseBanner'
 import { HomeLogoTicker } from './HomeLogoTicker'
 import { CONTENT_TYPES, CONTENT_TAXONOMY, type ContentFilter, type ContentType } from '@/lib/contentTaxonomy'
 import type { FeedPage, FeedPost } from '@/lib/contentFeed'
@@ -194,7 +193,6 @@ export function ContentFeed({ initial, archiveType, companion }: Props) {
 
   return (
     <>
-      {featured && <AdvertiseBanner />}
       {!archiveType && (
         <nav aria-label="Filter stories" className="content-filters">
           {FILTERS.map(type => (
