@@ -194,6 +194,7 @@ export function ContentFeed({ initial, archiveType, companion }: Props) {
 
   return (
     <>
+      {featured && <AdvertiseBanner />}
       {!archiveType && (
         <nav aria-label="Filter stories" className="content-filters">
           {FILTERS.map(type => (
@@ -212,7 +213,6 @@ export function ContentFeed({ initial, archiveType, companion }: Props) {
             {companion}
           </div>
           <HomeLogoTicker />
-          <AdvertiseBanner />
         </>
       )}
       <section className="editorial-home__below" aria-label="Stories" aria-busy={pending !== null}>
