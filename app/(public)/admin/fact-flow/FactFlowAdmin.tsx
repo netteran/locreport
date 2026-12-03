@@ -17,12 +17,13 @@ function FactRow({ fact, onDeleted, onSaved, onLinked, publicationActions }: {
   fact: Fact
   publicationActions: ReactNode
   onDeleted: (id: string) => void
-  onSaved: (id: string, content: string, source_url: string | null) => void
+  onSaved: (id: string, content: string, source_url: string | null, source_name: string | null) => void
   onLinked: (id: string, article_id: string | null, article: { slug: string; href: string } | null) => void
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(fact.content)
   const [sourceDraft, setSourceDraft] = useState(fact.source_url || '')
+  const [sourceNameDraft, setSourceNameDraft] = useState(fact.source_name || '')
   const [linkingArticle, setLinkingArticle] = useState(false)
   const [slugInput, setSlugInput] = useState(fact.articles?.[0]?.slug ?? '')
   const [confirming, setConfirming] = useState(false)
@@ -30,17 +31,17 @@ function FactRow({ fact, onDeleted, onSaved, onLinked, publicationActions }: {
   const [error, setError] = useState('')
 
   async function save() {
-    if (!draft.trim() || (draft === fact.content && sourceDraft === (fact.source_url || ''))) { setEditing(false); return }
+    if (!draft.trim() || (draft === fact.content && sourceDraft === (fact.source_url || '') && sourceNameDraft === (fact.source_name || ''))) { setEditing(false); return }
     setBusy(true)
     setError('')
     const res = await fetch(`/api/facts/${fact.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: draft.trim(), source_url: sourceDraft.trim() || null }),
+      body: JSON.stringify({ content: draft.trim(), source_url: sourceDraft.trim() || null, source_name: sourceNameDraft.trim() || null }),
     })
     setBusy(false)
     if (!res.ok) { const data = await res.json().catch(() => ({})); setError(data.error || 'Save failed'); return }
-    onSaved(fact.id, draft.trim(), sourceDraft.trim() || null)
+    onSaved(fact.id, draft.trim(), sourceDraft.trim() || null, sourceNameDraft.trim() || null)
     setEditing(false)
   }
 
@@ -113,6 +114,7 @@ function FactRow({ fact, onDeleted, onSaved, onLinked, publicationActions }: {
             }}
           /></label>
           <label className="text-xs">Original source URL<input aria-label="Original source URL" type="url" className="w-full border rounded px-3 py-2 mt-1" value={sourceDraft} onChange={e => setSourceDraft(e.target.value)} placeholder="https://…" /></label>
+          <label className="text-xs">Source text<input aria-label="Source text" type="text" maxLength={200} className="w-full border rounded px-3 py-2 mt-1" value={sourceNameDraft} onChange={e => setSourceNameDraft(e.target.value)} placeholder="e.g. Slator (shown as “Source: …”; blank shows “Original reporting”)" /></label>
           {error && <p style={{ fontSize: '0.75rem', color: '#dc2626' }}>{error}</p>}
           <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
             <button
@@ -123,7 +125,7 @@ function FactRow({ fact, onDeleted, onSaved, onLinked, publicationActions }: {
               {busy ? 'Saving…' : 'Save'}
             </button>
             <button
-              onClick={() => { setEditing(false); setDraft(fact.content); setSourceDraft(fact.source_url || ''); setError('') }}
+              onClick={() => { setEditing(false); setDraft(fact.content); setSourceDraft(fact.source_url || ''); setSourceNameDraft(fact.source_name || ''); setError('') }}
               disabled={busy}
               style={{ fontSize: '0.8rem', padding: '4px 12px', borderRadius: 'var(--radius-sm)', background: 'var(--bg-secondary)', color: 'var(--muted)', border: '1px solid var(--border)', cursor: 'pointer' }}
             >
@@ -247,6 +249,7 @@ function AddFactForm({ onAdded }: { onAdded: (fact: Fact) => void }) {
   const [content, setContent] = useState('')
   const [slug, setSlug] = useState('')
   const [sourceUrl, setSourceUrl] = useState('')
+  const [sourceName, setSourceName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -258,7 +261,7 @@ function AddFactForm({ onAdded }: { onAdded: (fact: Fact) => void }) {
     const res = await fetch('/api/facts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: content.trim(), slug: slug.trim() || null, source_url: sourceUrl.trim() || null }),
+      body: JSON.stringify({ content: content.trim(), slug: slug.trim() || null, source_url: sourceUrl.trim() || null, source_name: sourceName.trim() || null }),
     })
     setBusy(false)
     if (!res.ok) {
@@ -271,6 +274,7 @@ function AddFactForm({ onAdded }: { onAdded: (fact: Fact) => void }) {
     setContent('')
     setSlug('')
     setSourceUrl('')
+    setSourceName('')
     setOpen(false)
   }
 
@@ -316,7 +320,7 @@ function AddFactForm({ onAdded }: { onAdded: (fact: Fact) => void }) {
         />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-3)' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 'var(--space-3)' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <label style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>Article slug (optional)</label>
           <input
@@ -338,6 +342,36 @@ function AddFactForm({ onAdded }: { onAdded: (fact: Fact) => void }) {
             value={sourceUrl}
             onChange={e => setSourceUrl(e.target.value)}
             placeholder="https://…"
+            style={{
+              padding: '6px 10px', borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)',
+              fontSize: '0.82rem', fontFamily: 'var(--font-body)',
+            }}
+          />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <label style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>Source text (optional)</label>
+          <input
+            type="text"
+            value={sourceName}
+            maxLength={200}
+            onChange={e => setSourceName(e.target.value)}
+            placeholder="e.g. Slator"
+            style={{
+              padding: '6px 10px', borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)',
+              fontSize: '0.82rem', fontFamily: 'var(--font-body)',
+            }}
+          />
+        </div>
+      </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <label style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>Source text (optional)</label>
+          <input
+            type="text"
+            value={sourceName}
+            maxLength={200}
+            onChange={e => setSourceName(e.target.value)}
+            placeholder="e.g. Slator"
             style={{
               padding: '6px 10px', borderRadius: 'var(--radius-md)',
               border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)',
@@ -419,8 +453,8 @@ export function FactFlowAdmin({ initialFacts }: { initialFacts: Fact[] }) {
     setFacts((f) => f.filter((x) => x.id !== id))
   }
 
-  function handleSaved(id: string, content: string, source_url: string | null) {
-    setFacts((f) => f.map((x) => (x.id === id ? { ...x, content, source_url } : x)))
+  function handleSaved(id: string, content: string, source_url: string | null, source_name: string | null) {
+    setFacts((f) => f.map((x) => (x.id === id ? { ...x, content, source_url, source_name } : x)))
   }
 
   function handleLinked(id: string, article_id: string | null, article: { slug: string; href: string } | null) {

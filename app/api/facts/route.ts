@@ -11,9 +11,11 @@ export async function POST(req: NextRequest) {
   const body = await req.json()
   const content = typeof body.content === 'string' ? body.content.trim() : ''
   const source_url = typeof body.source_url === 'string' ? body.source_url.trim() || null : null
+  const source_name = typeof body.source_name === 'string' ? body.source_name.replace(/\s+/g, ' ').trim() || null : null
   const slug = typeof body.slug === 'string' ? body.slug.trim() || null : null
 
   if (!content) return NextResponse.json({ error: 'content is required' }, { status: 400 })
+  if (source_name && source_name.length > 200) return NextResponse.json({ error: 'Source text must be 200 characters or fewer' }, { status: 400 })
   if (source_url) {
     try { const url = new URL(source_url); if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error() }
     catch { return NextResponse.json({ error: 'Use a valid http or https source URL' }, { status: 400 }) }
@@ -34,7 +36,7 @@ export async function POST(req: NextRequest) {
   if (schemaResponse) return schemaResponse
   const { data, error } = await svc
     .from('facts')
-    .insert({ content, source_url, article_id: article?.id ?? null, category: 'news', status: 'pending' })
+    .insert({ content, source_url, source_name, article_id: article?.id ?? null, category: 'news', status: 'pending' })
     .select('*')
     .single()
 
