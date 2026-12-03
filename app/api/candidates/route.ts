@@ -77,7 +77,13 @@ export async function PATCH(req: NextRequest) {
     const service = createServiceClient()
     const schemaResponse = await requireResearchSchema(service)
     if (schemaResponse) return schemaResponse
-    if (b.group_id) {
+    if (Array.isArray(b.group_ids)) {
+      // Bulk dismiss from the Suggested articles list (checked rows, usually of a search).
+      const ids = [...new Set(b.group_ids)]
+      if (!ids.length || ids.length > 500 || ids.some(id => typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)))
+        return NextResponse.json({ error: 'Select 1–500 suggestions to dismiss' }, { status: 400 })
+      checked(await service.from('story_groups').update({ dismissed: true }).in('id', ids as string[]))
+    } else if (b.group_id) {
       checked(await service.from('story_groups').update({ dismissed: true }).eq('id', b.group_id))
     } else if (b.merge_from && b.merge_into) {
       checked(
