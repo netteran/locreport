@@ -1350,7 +1350,7 @@ changed on every rewording, so each refresh added variants. Now (`lib/storyGroup
   (`subject_checked`), folding older duplicates into the first open one. Folded rows get `merged_into`
   set and are hidden, never deleted. 90 s budget per refresh; the rest carries over.
 - The list shows titles only (`<details>` rows: title, stage, score, source count); opening one shows the brief.
-- A search box filters the list (title, earlier titles, brief, source titles/publishers; every word must match).
+- A search box filters the list (title, earlier titles, brief, source titles/publishers). Separate keywords with spaces or `+` (`cost+AI+hidden`); every keyword must match at the start of a word, so `AI` does not match inside "said".
   Each row has a checkbox; **Select all** covers the current results, and **Dismiss selected** (with a confirm
   step) dismisses only checked rows the search shows, via `PATCH /api/candidates` `{group_ids}` (≤500).
 
