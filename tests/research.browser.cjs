@@ -237,7 +237,7 @@ const investigationPitch = { ...readyPitch, id: 'investigation-pitch', title: 'W
     generationCalls = 0
     savedBrief = null
     await page.goto(base + '/admin/candidates')
-    await page.getByRole('heading', { name: 'Articles creation', exact: true }).waitFor()
+    await page.getByRole('heading', { name: 'Evidence pool', exact: true }).waitFor()
     await page.getByRole('checkbox', { name: 'Select Evidence source 1' }).check()
     await page.getByRole('checkbox', { name: 'Select Evidence source 2' }).check()
     await page.getByRole('button', { name: 'Combine selected' }).click()
@@ -266,7 +266,7 @@ const investigationPitch = { ...readyPitch, id: 'investigation-pitch', title: 'W
     for (const pitch of [readyPitch, investigationPitch]) {
       generationCalls = 0
       await page.goto(base + '/admin/candidates')
-      await page.getByRole('button', { name: 'Suggested articles', exact: true }).click()
+      await page.getByRole('link', { name: 'Suggested articles', exact: true }).click()
       // The list shows titles only; opening one reveals its brief, evidence and actions.
       const suggestion = title => page.locator('details').filter({ has: page.locator('summary', { hasText: title }) })
       await suggestion(readyPitch.title).waitFor()

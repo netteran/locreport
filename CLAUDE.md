@@ -218,6 +218,14 @@ Several tools and other sections use co-located client components:
 | `/admin/digest-history` | Read-only archive of every past Weekly send, grouped by issue (period) and newest first. Each row is one subscriber's copy (identical content since 2026-09-25, when per-subscriber preferences were removed) — subject, article count, and a **View** link that opens the exact stored HTML in a new tab via `/api/digest/history/[id]`. Rows from before the `subject`/`html` snapshot columns existed (`supabase/migrations/20260917_digest_sends_html.sql`) show with no View link rather than a reconstructed guess |
 | `/admin/fact-flow` | Direct management of the last 200 `facts` rows (`FactFlowAdmin.tsx`): edit content inline, link/unlink to an article by slug, delete, or add a hand-written fact. **The link/add actions do not check whether the target article already has a fact** — using them on an article that already has one creates a second, both now public. This surface predates the one-fact-per-article guarantee and was never updated to respect it; be careful with it (see the duplicate-facts note under Fact Flow) |
 
+**Articles creation menu (2026-12-03).** `lib/adminNav.ts` → `ARTICLE_STAGES` is the single sub-menu for the
+Articles creation area, grouped by workflow stage: **Collect** (Sources, Generated feeds, Evidence pool, Duplicate
+events) → **Plan** (Suggested articles, My topics) → **Write** (In progress, Compose from material, Add finished
+article) → **Publish** (Drafts to review, Published articles). The `/admin/candidates` tabs are plain menu links
+(`?tab=topics|groups|compositions|events`; no tab = Evidence pool), read with `useSearchParams`, so the page has no
+tab buttons of its own. URLs are unchanged. The embeddings backfill lives under Article maintenance on
+`/admin/articles`.
+
 ### API Routes (`app/api/`)
 
 | Endpoint | Method | Purpose |

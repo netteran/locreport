@@ -8,20 +8,54 @@ export const ADMIN_LINKS: AdminLink[] = [
   { href: '/admin/directory', label: 'Directory', description: 'Edit and maintain company entries' },
   { href: '/admin/prompts', label: 'Prompts', description: 'Manage editorial instructions' },
 ]
-export const ARTICLE_LINKS: AdminLink[] = [
-  { href: '/admin/scraped-feeds', label: 'Feed generation', description: 'Maintain generated feeds' },
-  { href: '/admin/sources', label: 'Sources', description: 'External and generated sources' },
-  { href: '/admin/candidates', label: 'Candidates & suggestions', description: 'Choose evidence and develop articles' },
-  { href: '/admin/drafts', label: 'Draft review', description: 'Review and publish' },
-  { href: '/admin/articles', label: 'Published articles', description: 'Manage the archive' },
+
+/**
+ * The "Articles creation" menu, grouped by workflow stage. The tabs of /admin/candidates are
+ * ordinary links here (`?tab=`), so one menu covers every page and tab. URLs are unchanged.
+ */
+export interface ArticleStage { label: string; links: AdminLink[] }
+export const CANDIDATE_TABS = ['candidates', 'topics', 'groups', 'compositions', 'events'] as const
+export type CandidateTab = typeof CANDIDATE_TABS[number]
+export const candidateTabHref = (tab: CandidateTab) => tab === 'candidates' ? '/admin/candidates' : `/admin/candidates?tab=${tab}`
+export const ARTICLE_STAGES: ArticleStage[] = [
+  { label: 'Collect', links: [
+    { href: '/admin/sources', label: 'Sources', description: 'Feeds and podcasts that ingest reads' },
+    { href: '/admin/scraped-feeds', label: 'Generated feeds', description: 'Feeds built from sites without RSS' },
+    { href: candidateTabHref('candidates'), label: 'Evidence pool', description: 'Collected sources waiting to be used' },
+    { href: candidateTabHref('events'), label: 'Duplicate events', description: 'Merge events reported more than once' },
+  ] },
+  { label: 'Plan', links: [
+    { href: candidateTabHref('groups'), label: 'Suggested articles', description: 'Broad topics proposed from the evidence' },
+    { href: candidateTabHref('topics'), label: 'My topics', description: 'Your own topics, gathering evidence' },
+  ] },
+  { label: 'Write', links: [
+    { href: candidateTabHref('compositions'), label: 'In progress', description: 'Articles being written from chosen sources' },
+    { href: '/admin/compose', label: 'Compose from material', description: 'Write from material you supply' },
+    { href: '/admin/direct', label: 'Add finished article', description: 'Enter an article that is already written' },
+  ] },
+  { label: 'Publish', links: [
+    { href: '/admin/drafts', label: 'Drafts to review', description: 'Review, edit and approve drafts' },
+    { href: '/admin/articles', label: 'Published articles', description: 'Manage the archive' },
+  ] },
 ]
-export const OTHER_ARTICLE_LINKS: AdminLink[] = [
-  { href: '/admin/compose', label: 'Compose', description: 'Create from supplied material' },
-  { href: '/admin/direct', label: 'Direct entry', description: 'Enter a finished article' },
-]
+const ARTICLE_LINKS = ARTICLE_STAGES.flatMap(stage => stage.links)
+
+const pathOf = (href: string) => href.split('?')[0]
+const under = (pathname: string, path: string) => pathname === path || pathname.startsWith(`${path}/`)
+
+/** The article-menu link for this page. `tab` is the /admin/candidates `?tab=` value, if any. */
+export function activeArticleLink(pathname: string, tab?: string | null): string | null {
+  if (under(pathname, '/admin/candidates/compositions')) return candidateTabHref('compositions')
+  if (pathname === '/admin/candidates') {
+    const known = CANDIDATE_TABS.find(t => t === tab)
+    return candidateTabHref(known ?? 'candidates')
+  }
+  return ARTICLE_LINKS.find(link => !link.href.includes('?') && under(pathname, link.href))?.href ?? null
+}
+
 export function activeAdminLink(pathname: string): AdminLink {
-  if ([...ARTICLE_LINKS, ...OTHER_ARTICLE_LINKS].some(link => pathname === link.href || pathname.startsWith(`${link.href}/`))) return ADMIN_LINKS[1]
+  if (ARTICLE_LINKS.some(link => under(pathname, pathOf(link.href)))) return ADMIN_LINKS[1]
   if (pathname.startsWith('/admin/digest-history') || pathname.startsWith('/admin/weekly')) return ADMIN_LINKS[3]
   if (pathname.startsWith('/admin/reports') || pathname.startsWith('/admin/monthly')) return ADMIN_LINKS[4]
-  return ADMIN_LINKS.find(link => link.href !== '/admin' && (pathname === link.href || pathname.startsWith(`${link.href}/`))) || ADMIN_LINKS[0]
+  return ADMIN_LINKS.find(link => link.href !== '/admin' && under(pathname, link.href)) || ADMIN_LINKS[0]
 }

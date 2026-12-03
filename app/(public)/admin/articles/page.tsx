@@ -1,5 +1,6 @@
 import { createServiceClient } from '@/lib/supabase/server'
 import { ArticleList } from './ArticleList'
+import { AdminOperations } from '@/components/AdminOperations'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,6 +17,7 @@ export default async function AdminArticlesPage() {
       <div className="max-w-[760px]">
         <ArticleList articles={articles ?? []} />
       </div>
+      <details className="admin-maintenance"><summary>Article maintenance</summary><AdminOperations area="articles" /></details>
     </div>
   )
 }
