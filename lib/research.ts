@@ -21,6 +21,10 @@ import {
   subjectJudgeSchema,
   subjectShortlist,
   subjectText,
+  angleTitles,
+  topicTitle,
+  MAX_NEW_TOPICS_PER_REFRESH,
+  TOPIC_GROUPING_VERSION,
   type SubjectGroup
 } from '@/lib/storyGroupMerge'
 import type { SourceCandidate, EventDescriptor } from '@/lib/researchTypes'
@@ -285,24 +289,43 @@ async function loadSubjectPool(service: ResearchService): Promise<PooledGroup[]>
   return (result.data || []).map(row => ({ ...row, embedding: parseEmbedding(row.embedding) })) as PooledGroup[]
 }
 
-async function sameSubjectIds(pitch: { title: string; question: string }, shortlist: { group: PooledGroup }[]) {
+/** One model call: which shortlisted topics the pitch belongs to, and a broad name for the topic. */
+async function judgeTopic(pitch: { title: string; question: string }, shortlist: { group: PooledGroup }[]) {
   const ids = shortlist.map(entry => entry.group.id)
   const response = await jsonModel(SUBJECT_JUDGE_PROMPT, {
     new_pitch: { title: pitch.title, question: pitch.question },
     existing: shortlist.map(entry => ({ id: entry.group.id, title: entry.group.title, question: entry.group.question }))
   }, subjectJudgeSchema(ids))
-  return response.same_subject_ids
+  return { ids: response.same_subject_ids, title: topicTitle(response.topic_title) }
+}
+
+const TOPIC_VERSION_KEY = 'story_group_topic_version'
+
+/**
+ * When the grouping rules change (TOPIC_GROUPING_VERSION), every open suggestion is checked again,
+ * so suggestions grouped under the older, narrower rule are folded into broad topics too.
+ */
+async function resetTopicGrouping(service: ResearchService, pool: PooledGroup[]) {
+  const current = checked(await service.from('settings').select('value').eq('key', TOPIC_VERSION_KEY).maybeSingle())
+  if (current?.value === TOPIC_GROUPING_VERSION) return
+  checked(await service.from('story_groups').update({ subject_checked: false })
+    .is('merged_into', null).eq('dismissed', false))
+  for (const group of pool) if (!group.dismissed) group.subject_checked = false
+  checked(await service.from('settings')
+    .upsert({ key: TOPIC_VERSION_KEY, value: TOPIC_GROUPING_VERSION }, { onConflict: 'key' }))
 }
 
 /**
- * One-off cleanup that also runs on every refresh: suggestions saved before subjects were merged
- * (or before this check) are compared once against the open suggestions, oldest first, and
- * same-subject duplicates are folded into the first one. Folded rows keep `merged_into` rather
- * than being deleted. Bounded by a time budget; the rest carries over to the next refresh.
+ * Runs on every refresh (and from the "Group into broad topics" button): open suggestions not yet
+ * checked are compared, oldest first, against the topics kept so far. A suggestion on the same broad
+ * topic is folded into that topic (`merged_into` set, never deleted); one that starts a topic is
+ * renamed to the broad topic name, its own title kept as an angle. Bounded by a time budget; the
+ * rest carries over.
  */
 export async function consolidateStoryGroups(service: ResearchService, budgetMs = 90_000) {
   const started = Date.now()
   const pool = await loadSubjectPool(service)
+  await resetTopicGrouping(service, pool)
   const missing = pool.filter(group => !group.embedding)
   for (let offset = 0; offset < missing.length; offset += 100) {
     const chunk = missing.slice(offset, offset + 100)
@@ -319,12 +342,11 @@ export async function consolidateStoryGroups(service: ResearchService, budgetMs 
     if (Date.now() - started > budgetMs) { remaining++; continue }
     if (!group.dismissed && group.embedding) {
       const shortlist = subjectShortlist(group.embedding, kept, group.id)
-      const match = shortlist.length
-        ? resolveSubjectMatch(shortlist, await sameSubjectIds(group, shortlist))
-        : { action: 'new' as const }
+      const judged = await judgeTopic(group, shortlist)
+      const match = resolveSubjectMatch(shortlist, judged.ids)
       if (match.action === 'merge') {
         const survivor = match.into
-        const update = mergeExisting(survivor, group)
+        const update = mergeExisting(survivor, group, judged.title)
         const embedding = await embedText(subjectText(update))
         checked(await service.from('story_groups')
           .update({ ...update, embedding, updated_at: new Date().toISOString() }).eq('id', survivor.id))
@@ -334,11 +356,19 @@ export async function consolidateStoryGroups(service: ResearchService, budgetMs 
         merged++
         continue
       }
+      const title = judged.title || group.title
+      if (title !== group.title) {
+        const update = { title, previous_titles: angleTitles(title, [group.title, ...(group.previous_titles ?? [])]) }
+        const embedding = await embedText(subjectText({ title, question: group.question }))
+        checked(await service.from('story_groups').update({ ...update, embedding }).eq('id', group.id))
+        Object.assign(group, update, { embedding })
+      }
       kept.push(group)
     }
     checked(await service.from('story_groups').update({ subject_checked: true }).eq('id', group.id))
+    group.subject_checked = true
   }
-  return { merged, remaining }
+  return { merged, remaining, open: kept.length + remaining }
 }
 
 export async function refreshStoryGroups(service: ResearchService) {
@@ -441,11 +471,14 @@ export async function refreshStoryGroups(service: ResearchService) {
   if (!Array.isArray(result.groups) || (result.groups.length && !groups.length)) {
     throw new Error('Article suggestions could not produce valid evidence-backed pitches after one repair attempt. Fact Flow processing is separate; saved sources and previous suggestions remain available.')
   }
-  // One suggestion per subject: a pitch on a subject already suggested updates that suggestion
-  // (sources merged, title may be reworded) instead of adding another variant of it.
+  // Broad topics, not one card per angle: a pitch on a topic already suggested adds its evidence
+  // and angle to that topic. A refresh opens at most MAX_NEW_TOPICS_PER_REFRESH new topics; other
+  // unmatched pitches are left out, and their sources stay available for later refreshes.
   const pool = await loadSubjectPool(service)
-  const vectors = groups.length ? await embedTexts(groups.map(subjectText)) : []
-  for (const [index, group] of groups.entries()) {
+  const ordered = [...groups].sort((a, b) => (b.pitch?.score ?? 0) - (a.pitch?.score ?? 0))
+  const vectors = ordered.length ? await embedTexts(ordered.map(subjectText)) : []
+  let newTopics = 0
+  for (const [index, group] of ordered.entries()) {
     const embedding = vectors[index]
     const now = new Date().toISOString()
     // Different editorial questions may legitimately use the same sources.
@@ -460,33 +493,48 @@ export async function refreshStoryGroups(service: ResearchService) {
       // Merge rather than replace, so a repeat of the original pitch keeps evidence absorbed since.
       const pooled = pool.find(item => item.id === existing.id)
       const update = pooled ? mergeSubject(pooled, group) : group
-      checked(await service.from('story_groups').update({ ...update, embedding, updated_at: now })
+      const updatedEmbedding = pooled ? await embedText(subjectText(update)) : embedding
+      checked(await service.from('story_groups').update({ ...update, embedding: updatedEmbedding, updated_at: now })
         .eq('id', existing.id).eq('dismissed', false))
-      if (pooled) Object.assign(pooled, update, { embedding })
+      if (pooled) Object.assign(pooled, update, { embedding: updatedEmbedding })
       continue
     }
     const folded = existing?.merged_into ? pool.find(item => item.id === existing.merged_into) : undefined
-    const shortlist = folded ? [] : subjectShortlist(embedding, pool)
-    const match = folded
-      ? (folded.dismissed ? { action: 'skip' as const } : { action: 'merge' as const, into: folded })
-      : shortlist.length ? resolveSubjectMatch(shortlist, await sameSubjectIds(group, shortlist)) : { action: 'new' as const }
+    if (folded) {
+      if (folded.dismissed) continue
+      const update = mergeSubject(folded, group)
+      checked(await service.from('story_groups').update({ ...update, updated_at: now }).eq('id', folded.id))
+      Object.assign(folded, update)
+      continue
+    }
+    const shortlist = subjectShortlist(embedding, pool)
+    if (!shortlist.length && newTopics >= MAX_NEW_TOPICS_PER_REFRESH) continue
+    const judged = await judgeTopic(group, shortlist)
+    const match = resolveSubjectMatch(shortlist, judged.ids)
     if (match.action === 'skip') continue
     if (match.action === 'merge') {
-      const update = mergeSubject(match.into, group)
+      const update = mergeSubject(match.into, group, judged.title)
       const mergedEmbedding = await embedText(subjectText(update))
       checked(await service.from('story_groups')
         .update({ ...update, embedding: mergedEmbedding, updated_at: now }).eq('id', match.into.id))
       Object.assign(match.into, update, { embedding: mergedEmbedding })
       continue
     }
+    if (newTopics >= MAX_NEW_TOPICS_PER_REFRESH) continue
+    const title = judged.title || group.title
+    const topic = { ...group, title, previous_titles: angleTitles(title, [group.title]) }
+    const topicEmbedding = title === group.title ? embedding : await embedText(subjectText(topic))
     const inserted = checked(await service.from('story_groups').upsert(
-      { fingerprint, ...group, embedding, subject_checked: true, previous_titles: [] },
+      { fingerprint, ...topic, embedding: topicEmbedding, subject_checked: true },
       { onConflict: 'fingerprint', ignoreDuplicates: true }
     ).select('id,created_at'))
-    if (inserted?.[0]) pool.push({
-      ...group, id: inserted[0].id, created_at: inserted[0].created_at, dismissed: false,
-      previous_titles: [], embedding, subject_checked: true
-    })
+    if (inserted?.[0]) {
+      newTopics++
+      pool.push({
+        ...topic, id: inserted[0].id, created_at: inserted[0].created_at, dismissed: false,
+        embedding: topicEmbedding, subject_checked: true
+      })
+    }
   }
   checked(
     await service

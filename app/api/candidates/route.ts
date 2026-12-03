@@ -1,22 +1,40 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, unauthorized, requireResearchSchema } from '@/lib/adminAuth'
 import { createServiceClient } from '@/lib/supabase/server'
-import { checked, descriptorForReview } from '@/lib/research'
+import { checked, descriptorForReview, type ResearchService } from '@/lib/research'
 import { eventIdentity, mayAutoPublish } from '@/lib/eventMatching'
 import { revalidateFactSurfaces } from '@/lib/revalidate'
 
 const SUGGESTION_COLUMNS = 'id,title,question,rationale,candidate_ids,dismissed,pitch,created_at'
 
-/** Open suggestions, one per subject; same-subject duplicates folded into another are hidden. */
-async function openSuggestions(service: ReturnType<typeof createServiceClient>) {
-  const merged = await service.from('story_groups')
-    .select(`${SUGGESTION_COLUMNS},previous_titles,updated_at`)
-    .eq('dismissed', false).is('merged_into', null)
-    .order('updated_at', { ascending: false }).limit(100)
-  // Before 20261203_story_group_subjects.sql is applied, keep listing suggestions the old way.
-  if (!merged.error || !['42703', 'PGRST204'].includes(merged.error.code || '')) return merged
-  return service.from('story_groups').select(SUGGESTION_COLUMNS)
-    .eq('dismissed', false).order('created_at', { ascending: false }).limit(100)
+/**
+ * Every open suggestion (one per broad topic), paged past PostgREST's row cap so none is hidden.
+ * Topics folded into another are left out. `grouped` is false until 20261203_story_group_subjects.sql
+ * is applied, when suggestions are listed the old way and nothing is grouped.
+ */
+async function openSuggestions(service: ResearchService) {
+  const pageSize = 500
+  const rows: Record<string, unknown>[] = []
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await service.from('story_groups')
+      .select(`${SUGGESTION_COLUMNS},previous_titles,updated_at`)
+      .eq('dismissed', false).is('merged_into', null)
+      .order('updated_at', { ascending: false }).order('id').range(offset, offset + pageSize - 1)
+    if (page.error) {
+      if (offset === 0 && ['42703', 'PGRST204'].includes(page.error.code || '')) break
+      throw new Error(page.error.message)
+    }
+    rows.push(...(page.data || []))
+    if ((page.data || []).length < pageSize) return { data: rows, grouped: true }
+  }
+  rows.length = 0
+  for (let offset = 0; ; offset += pageSize) {
+    const page = checked(await service.from('story_groups').select(SUGGESTION_COLUMNS)
+      .eq('dismissed', false).order('created_at', { ascending: false }).order('id')
+      .range(offset, offset + pageSize - 1)) || []
+    rows.push(...page)
+    if (page.length < pageSize) return { data: rows, grouped: false }
+  }
 }
 
 export async function GET() {
@@ -47,7 +65,7 @@ export async function GET() {
         .limit(100)
     ])
     const candidateRows = checked(candidates) || []
-    const groupRows = checked(groups) || []
+    const groupRows = groups.data as { candidate_ids: string[] }[]
     const listedIds = new Set(candidateRows.map(candidate => candidate.id))
     const olderIds = [...new Set(groupRows.flatMap(group => group.candidate_ids as string[]))]
       .filter(id => !listedIds.has(id))
@@ -61,6 +79,7 @@ export async function GET() {
     return NextResponse.json({
       candidates: candidateRows,
       groups: groupRows,
+      grouped: groups.grouped,
       suggestionSources,
       events: checked(events),
       compositions: checked(compositions)

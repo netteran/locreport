@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, isCronRequest, unauthorized, requireResearchSchema } from '@/lib/adminAuth'
 import { createServiceClient } from '@/lib/supabase/server'
-import { checked, pendingCandidatesQuery, processPendingCandidates, refreshStoryGroups } from '@/lib/research'
+import { checked, consolidateStoryGroups, pendingCandidatesQuery, processPendingCandidates, refreshStoryGroups } from '@/lib/research'
 import { matchOpenTopics } from '@/lib/topicMatching'
 
 export const maxDuration = 300
@@ -16,6 +16,11 @@ export async function POST(req: NextRequest) {
       // One shortlist per open editor topic per call; repeat until idle.
       const result = await matchOpenTopics(service)
       return NextResponse.json({ action: result.judged ? 'processed' : 'idle', ...result })
+    }
+    if (body.stage === 'regroup') {
+      // Fold open suggestions into broad topics; repeat until remaining is 0.
+      const result = await consolidateStoryGroups(service, 200_000)
+      return NextResponse.json({ action: result.remaining ? 'processed' : 'idle', ...result })
     }
     if (body.stage === 'groups') {
       await refreshStoryGroups(service)

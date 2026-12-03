@@ -1335,20 +1335,34 @@ Apply `supabase/migrations/20261115_publication_metadata_types.sql` after the re
 
 `lib/adminFacts.ts` reads facts and resolves article links with an explicit ID lookup rather than an inferred PostgREST relationship. Query failures are displayed in `/admin/fact-flow` as errors, never converted to an empty list; missing research-publication columns include the required migration filename. The admin initially displays all loaded statuses and highlights the active filter. Source candidates are separate research evidence; they appear here only after processing creates a fact.
 
-## Suggested articles: one per subject (2026-12-03)
+## Suggested articles: broad topics (2026-12-03)
 
-The **Suggested articles** tab (`story_groups`) keeps ONE suggestion per subject (owner's call, after many
-rewordings of a "Minority languages" pitch piled up). The old `fingerprint` (source ids + exact question)
-changed on every rewording, so each refresh added variants. Now (`lib/storyGroupMerge.ts`, called from
-`refreshStoryGroups` in `lib/research.ts`, migration `20261203_story_group_subjects.sql`):
+The **Suggested articles** tab (`story_groups`) is a short list of BROAD TOPICS that gather evidence over
+time, not one card per angle (owner's call, 2026-12-03: first after many rewordings of a "Minority languages"
+pitch piled up, then because ~100 narrow suggestions stayed open however many were dismissed). The editor
+reshapes the angle when they start writing. (`lib/storyGroupMerge.ts`, called from `refreshStoryGroups` in
+`lib/research.ts`, migration `20261203_story_group_subjects.sql`):
 - Each suggestion stores an embedding of title + question. A new pitch is compared with existing ones
-  (cosine ≥ 0.55, top 4) and one gpt-4o-mini call decides which are the same subject.
-- Same subject as an open suggestion → merged into it: newest title/question/assessment win, sources
-  accumulate (newest first, max 16; a composition still takes the first 8), older source notes are kept,
-  replaced titles go to `previous_titles` ("Also suggested as"). Same subject as only a dismissed one → dropped.
-- `consolidateStoryGroups` runs at the start of every refresh and checks each not-yet-checked row once
-  (`subject_checked`), folding older duplicates into the first open one. Folded rows get `merged_into`
-  set and are hidden, never deleted. 90 s budget per refresh; the rest carries over.
+  (cosine ≥ 0.4, top 6) and one gpt-4o-mini call (`SUBJECT_JUDGE_PROMPT`) decides which share its broad topic
+  and names the topic (`topic_title`, ≤ 8 words, e.g. "AI dubbing quality and adoption").
+- Same topic as an open suggestion → merged into it: the topic keeps a stable broad title (the judge's name),
+  the newest pitch supplies the question/assessment, sources accumulate (newest first, max 40; a composition
+  still takes the first 8), older source notes are kept, and each pitch's own title is kept in
+  `previous_titles` ("Angles suggested so far", max 20). Same topic as only a dismissed one → dropped.
+- **A refresh opens at most `MAX_NEW_TOPICS_PER_REFRESH` (1) new topic**, highest score first. Other
+  unmatched pitches are dropped; their sources stay `available` for later refreshes. Ingest runs three times a
+  workday, so new evidence lands on existing topics rather than adding cards.
+- `consolidateStoryGroups` runs at the start of every refresh and from the **Group into broad topics** button
+  (`/api/research/process` `{stage:'regroup'}`, 200 s per call, the button repeats until `remaining` is 0).
+  It checks each not-yet-checked open row once (`subject_checked`), oldest first, folding it into the first
+  matching topic or renaming it to its broad topic name. Folded rows get `merged_into` and are hidden, never
+  deleted. Bumping `TOPIC_GROUPING_VERSION` (stored in `settings.story_group_topic_version`) re-checks every
+  open row once — how the narrower pre-topic suggestions were regrouped.
+- `GET /api/candidates` pages through **every** open suggestion (it used to stop at 100, so dismissing one
+  just revealed the next) and the list shows them all, including topics whose sources are all used or
+  reserved. `grouped: false` means the migration is missing; the tab then says so.
+- **Choose sources & direction** starts the composition from the latest angle (`previous_titles[0]`), not
+  the broad topic name.
 - The list shows titles only (`<details>` rows: title, stage, score, source count); opening one shows the brief.
 - A search box filters the list (title, earlier titles, brief, source titles/publishers). Separate keywords with spaces or `+` (`cost+AI+hidden`); every keyword must match at the start of a word, so `AI` does not match inside "said".
   Each row has a checkbox; **Select all** covers the current results, and **Dismiss selected** (with a confirm
