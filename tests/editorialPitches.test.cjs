@@ -246,3 +246,16 @@ test('cleanup folds earlier same-subject duplicates into the first and hides the
   assert.ok(updates.some(d => d.merged_into === 'a'))
   assert.equal(f.requests.length, 1, 'only the close pair is judged')
 })
+
+test('an exact repeat of a merged suggestion keeps the evidence it absorbed', async () => {
+  const absorbed = { id: 'lead', title: base.title, question: base.question, rationale: 'r', candidate_ids: ['source-1', 'absorbed'],
+    dismissed: false, previous_titles: ['Earlier wording'], subject_checked: true, created_at: '2026-11-01', embedding: null,
+    pitch: { ...editorial.normalizePitch(base, new Set(['source-1'])).pitch,
+      source_contributions: [{ candidate_id: 'source-1', contribution: 'x' }, { candidate_id: 'absorbed', contribution: 'Absorbed evidence' }] } }
+  const f = fixture({ existing: { id: 'lead', dismissed: false }, pool: [absorbed] })
+  await f.run()
+  const saved = f.writes.find(w => w.table === 'story_groups' && w.update && w.data.candidate_ids)
+  assert.deepEqual(saved.data.candidate_ids, ['source-1', 'absorbed'])
+  assert.ok(saved.data.pitch.source_contributions.some(c => c.contribution === 'Absorbed evidence'))
+  assert.deepEqual(saved.data.previous_titles, ['Earlier wording'])
+})

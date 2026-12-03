@@ -457,10 +457,12 @@ export async function refreshStoryGroups(service: ResearchService) {
     if (existing?.dismissed) continue
     if (existing && !existing.merged_into) {
       // An investigation can become ready when evidence changes, without reviving dismissed pitches.
-      checked(await service.from('story_groups').update({ ...group, embedding, updated_at: now })
-        .eq('id', existing.id).eq('dismissed', false))
+      // Merge rather than replace, so a repeat of the original pitch keeps evidence absorbed since.
       const pooled = pool.find(item => item.id === existing.id)
-      if (pooled) Object.assign(pooled, group, { embedding })
+      const update = pooled ? mergeSubject(pooled, group) : group
+      checked(await service.from('story_groups').update({ ...update, embedding, updated_at: now })
+        .eq('id', existing.id).eq('dismissed', false))
+      if (pooled) Object.assign(pooled, update, { embedding })
       continue
     }
     const folded = existing?.merged_into ? pool.find(item => item.id === existing.merged_into) : undefined
