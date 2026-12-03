@@ -10,6 +10,9 @@ function load(file, dependencies = {}) {
   return m.exports
 }
 const editorial = load('lib/editorialPitches.ts')
+const subjects = load('lib/storyGroupMerge.ts')
+const oneHot = i => Array.from({ length: 8 }, (_, j) => j === i ? 1 : 0)
+const vectors = {}
 const base = {
   title: 'Who pays for faster translation?', question: 'Could cheaper translation raise operating costs?',
   rationale: 'A buyer decision', candidate_ids: ['source-1'], stage: 'ready', why_now: 'A new pricing model',
@@ -38,19 +41,23 @@ test('pitches require known sources, distinct contributions and complete editori
   assert.equal(normalize(null), null)
   assert.equal(normalize({ ...base, scores: { reader_value: Infinity, originality: -4, evidence: 50 } }).pitch.score, 25)
 })
-function fixture({ results, history = [], coverage = [], prior = null, schemaError = null, existing = null, candidateRows } = {}) {
+function fixture({ results, history = [], pool = [], coverage = [], prior = null, schemaError = null, existing = null, candidateRows } = {}) {
   const requests = [], writes = [], selects = []
   const rows = candidateRows ?? [{ id: 'source-1', title: 'Pricing announcement', extracted_facts: 'Prices changed.', topics: [], entities: [], event_id: null }]
   const service = {
     from(table) {
-      let from = 0, to = rows.length
+      let from = 0, to = rows.length, poolQuery = false
       const q = {
-        select(columns) { selects.push([table, columns]); return q }, eq() { return q }, order() { return q }, limit(size) { to = size; return q }, range(start, end) { from = start; to = end + 1; return q }, lte() { return q },
+        select(columns) { selects.push([table, columns]); poolQuery = table === 'story_groups' && /embedding/.test(columns || ''); return q }, eq() { return q }, is() { return q }, order() { return q }, limit(size) { to = size; return q }, range(start, end) { from = start; to = end + 1; return q }, lte() { return q },
         maybeSingle: async () => ({ data: table === 'story_groups' ? existing : prior ? { value: prior } : null, error: null }),
         update(data) { writes.push({ table, data, update: true }); return q },
-        upsert: async (data, options) => { writes.push({ table, data, options }); return { data: null, error: null } },
+        upsert(data, options) {
+          writes.push({ table, data, options })
+          const done = { data: null, error: null }
+          return { select: async () => ({ data: [{ id: 'inserted', created_at: '2026-12-03' }], error: null }), then: (resolve, reject) => Promise.resolve(done).then(resolve, reject) }
+        },
         then(resolve, reject) { return Promise.resolve({
-          data: table === 'source_candidates' ? rows.slice(from, to) : table === 'articles' ? coverage : history,
+          data: table === 'source_candidates' ? rows.slice(from, to) : table === 'articles' ? coverage : poolQuery ? pool : history,
           error: table === 'story_groups' ? schemaError : null
         }).then(resolve, reject) }
       }
@@ -58,14 +65,20 @@ function fixture({ results, history = [], coverage = [], prior = null, schemaErr
     }, rpc: async () => ({ data: [], error: null })
   }
   const research = load('lib/research.ts', {
-    '@/lib/editorialPitches': editorial, '@/lib/embeddings': {}, '@/lib/eventMatching': {}, '@/lib/revalidate': {},
+    '@/lib/editorialPitches': editorial, '@/lib/eventMatching': {}, '@/lib/revalidate': {},
+    '@/lib/storyGroupMerge': subjects,
+    // Distinct pitches get orthogonal vectors unless a test names an embedding for a subject.
+    '@/lib/embeddings': {
+      embedTexts: async texts => texts.map((text, i) => vectors[text] ?? oneHot(i)),
+      embedText: async text => vectors[text] ?? oneHot(7)
+    },
     '@/lib/openai': { getOpenAI: () => ({ chat: { completions: { create: async input => {
       requests.push(input)
       const result = (typeof results === 'function' ? results(input) : results?.[requests.length - 1]) ?? { groups: [base] }
       return { choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(result) } }] }
     } } } }) }
   })
-  return { run: () => research.refreshStoryGroups(service), requests, writes, selects }
+  return { run: () => research.refreshStoryGroups(service), requests, writes, selects, research, service }
 }
 test('draft then critique receive coverage and pitch memory; only critiqued ideas are saved', async () => {
   const f = fixture({
@@ -174,4 +187,75 @@ test('archive pitching considers every database page in mixed-age batches', asyn
   assert.ok(batches.every(batch => batch.length <= 60 && batch[0].source_published_at.slice(0, 4) === '2026'
     && batch.at(-1).source_published_at.slice(0, 4) === '2025'))
   assert.deepEqual(f.writes.find(write => write.table === 'story_groups').data.candidate_ids, [oldest])
+})
+
+test('a pitch on an existing subject updates that suggestion instead of adding another', async () => {
+  const subject = 'Who pays for faster translation?\nCould cheaper translation raise operating costs?'
+  vectors[subject] = [1, 0, 0, 0, 0, 0, 0, 0]
+  try {
+    const open = { id: 'minority', title: 'Minority languages and pricing', question: 'Old wording', rationale: 'Earlier',
+      candidate_ids: ['older-source'], dismissed: false, previous_titles: [], subject_checked: true, created_at: '2026-11-01',
+      embedding: '[0.9,0.1,0,0,0,0,0,0]', pitch: { ...editorial.normalizePitch(base, new Set(['source-1'])).pitch,
+        source_contributions: [{ candidate_id: 'older-source', contribution: 'Earlier evidence' }] } }
+    const f = fixture({ pool: [open], results: input => {
+      if (/SAME SUBJECT/.test(input.messages[0].content)) {
+        assert.deepEqual(JSON.parse(input.messages[1].content).existing.map(e => e.id), ['minority'])
+        return { same_subject_ids: ['minority'] }
+      }
+      return { groups: [base] }
+    } })
+    await f.run()
+    const saved = f.writes.filter(w => w.table === 'story_groups')
+    assert.equal(saved.length, 1)
+    assert.equal(saved[0].update, true)
+    assert.equal(saved[0].data.title, base.title)
+    assert.deepEqual(saved[0].data.candidate_ids, ['source-1', 'older-source'])
+    assert.deepEqual(saved[0].data.previous_titles, ['Minority languages and pricing'])
+    assert.ok(saved[0].data.pitch.source_contributions.some(c => c.contribution === 'Earlier evidence'))
+
+    const declined = fixture({ pool: [{ ...open, dismissed: true }], results: input =>
+      /SAME SUBJECT/.test(input.messages[0].content) ? { same_subject_ids: ['minority'] } : { groups: [base] } })
+    await declined.run()
+    assert.equal(declined.writes.filter(w => w.table === 'story_groups').length, 0, 'a dismissed subject is not revived')
+
+    const distinct = fixture({ pool: [open], results: input =>
+      /SAME SUBJECT/.test(input.messages[0].content) ? { same_subject_ids: [] } : { groups: [base] } })
+    await distinct.run()
+    const inserted = distinct.writes.filter(w => w.table === 'story_groups')
+    assert.equal(inserted.length, 1)
+    assert.equal(inserted[0].data.subject_checked, true)
+  } finally {
+    delete vectors[subject]
+  }
+})
+
+test('cleanup folds earlier same-subject duplicates into the first and hides the rest', async () => {
+  const row = (id, title, extra = {}) => ({ id, title, question: 'q', rationale: 'r', candidate_ids: [id + '-src'], dismissed: false,
+    previous_titles: [], subject_checked: false, created_at: '2026-11-0' + id.length, embedding: '[1,0,0,0,0,0,0,0]', pitch: null, ...extra })
+  const pool = [row('a', 'Minority languages'), row('bb', 'Minority languages and AI'), row('ccc', 'Dubbing costs', { embedding: '[0,1,0,0,0,0,0,0]' })]
+  const f = fixture({ pool, results: input => {
+    if (/SAME SUBJECT/.test(input.messages[0].content)) return { same_subject_ids: ['a'] }
+    return { groups: [] }
+  } })
+  const result = await f.research.consolidateStoryGroups(f.service)
+  assert.deepEqual(result, { merged: 1, remaining: 0 })
+  const updates = f.writes.filter(w => w.table === 'story_groups').map(w => w.data)
+  const survivor = updates.find(d => d.title === 'Minority languages and AI')
+  assert.deepEqual(survivor.candidate_ids.sort(), ['a-src', 'bb-src'])
+  assert.deepEqual(survivor.previous_titles, ['Minority languages'])
+  assert.ok(updates.some(d => d.merged_into === 'a'))
+  assert.equal(f.requests.length, 1, 'only the close pair is judged')
+})
+
+test('an exact repeat of a merged suggestion keeps the evidence it absorbed', async () => {
+  const absorbed = { id: 'lead', title: base.title, question: base.question, rationale: 'r', candidate_ids: ['source-1', 'absorbed'],
+    dismissed: false, previous_titles: ['Earlier wording'], subject_checked: true, created_at: '2026-11-01', embedding: null,
+    pitch: { ...editorial.normalizePitch(base, new Set(['source-1'])).pitch,
+      source_contributions: [{ candidate_id: 'source-1', contribution: 'x' }, { candidate_id: 'absorbed', contribution: 'Absorbed evidence' }] } }
+  const f = fixture({ existing: { id: 'lead', dismissed: false }, pool: [absorbed] })
+  await f.run()
+  const saved = f.writes.find(w => w.table === 'story_groups' && w.update && w.data.candidate_ids)
+  assert.deepEqual(saved.data.candidate_ids, ['source-1', 'absorbed'])
+  assert.ok(saved.data.pitch.source_contributions.some(c => c.contribution === 'Absorbed evidence'))
+  assert.deepEqual(saved.data.previous_titles, ['Earlier wording'])
 })

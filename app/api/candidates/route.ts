@@ -5,6 +5,20 @@ import { checked, descriptorForReview } from '@/lib/research'
 import { eventIdentity, mayAutoPublish } from '@/lib/eventMatching'
 import { revalidateFactSurfaces } from '@/lib/revalidate'
 
+const SUGGESTION_COLUMNS = 'id,title,question,rationale,candidate_ids,dismissed,pitch,created_at'
+
+/** Open suggestions, one per subject; same-subject duplicates folded into another are hidden. */
+async function openSuggestions(service: ReturnType<typeof createServiceClient>) {
+  const merged = await service.from('story_groups')
+    .select(`${SUGGESTION_COLUMNS},previous_titles,updated_at`)
+    .eq('dismissed', false).is('merged_into', null)
+    .order('updated_at', { ascending: false }).limit(100)
+  // Before 20261203_story_group_subjects.sql is applied, keep listing suggestions the old way.
+  if (!merged.error || !['42703', 'PGRST204'].includes(merged.error.code || '')) return merged
+  return service.from('story_groups').select(SUGGESTION_COLUMNS)
+    .eq('dismissed', false).order('created_at', { ascending: false }).limit(100)
+}
+
 export async function GET() {
   if (!(await requireAdmin())) return unauthorized()
   try {
@@ -19,12 +33,7 @@ export async function GET() {
         )
         .order('created_at', { ascending: false })
         .limit(300),
-      service
-        .from('story_groups')
-        .select('*')
-        .eq('dismissed', false)
-        .order('created_at', { ascending: false })
-        .limit(50),
+      openSuggestions(service),
       service
         .from('industry_events')
         .select('id,headline,stage,review_required')

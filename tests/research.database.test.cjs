@@ -110,6 +110,8 @@ before(async () => {
   await db.exec(fs.readFileSync('supabase/migrations/20261130_content_taxonomy.sql', 'utf8'))
   await db.exec(fs.readFileSync('supabase/migrations/20261201_editorial_topics.sql', 'utf8'))
   await db.exec(fs.readFileSync('supabase/migrations/20261201_editorial_topics.sql', 'utf8'))
+  await db.exec(fs.readFileSync('supabase/migrations/20261203_story_group_subjects.sql', 'utf8'))
+  await db.exec(fs.readFileSync('supabase/migrations/20261203_story_group_subjects.sql', 'utf8'))
   await db.exec(
     'grant usage on schema public to anon,authenticated,service_role;grant select on all tables in schema public to anon,authenticated;grant all on all tables in schema public to service_role;'
   )

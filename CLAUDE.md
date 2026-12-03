@@ -1335,6 +1335,22 @@ Apply `supabase/migrations/20261115_publication_metadata_types.sql` after the re
 
 `lib/adminFacts.ts` reads facts and resolves article links with an explicit ID lookup rather than an inferred PostgREST relationship. Query failures are displayed in `/admin/fact-flow` as errors, never converted to an empty list; missing research-publication columns include the required migration filename. The admin initially displays all loaded statuses and highlights the active filter. Source candidates are separate research evidence; they appear here only after processing creates a fact.
 
+## Suggested articles: one per subject (2026-12-03)
+
+The **Suggested articles** tab (`story_groups`) keeps ONE suggestion per subject (owner's call, after many
+rewordings of a "Minority languages" pitch piled up). The old `fingerprint` (source ids + exact question)
+changed on every rewording, so each refresh added variants. Now (`lib/storyGroupMerge.ts`, called from
+`refreshStoryGroups` in `lib/research.ts`, migration `20261203_story_group_subjects.sql`):
+- Each suggestion stores an embedding of title + question. A new pitch is compared with existing ones
+  (cosine ≥ 0.55, top 4) and one gpt-4o-mini call decides which are the same subject.
+- Same subject as an open suggestion → merged into it: newest title/question/assessment win, sources
+  accumulate (newest first, max 16; a composition still takes the first 8), older source notes are kept,
+  replaced titles go to `previous_titles` ("Also suggested as"). Same subject as only a dismissed one → dropped.
+- `consolidateStoryGroups` runs at the start of every refresh and checks each not-yet-checked row once
+  (`subject_checked`), folding older duplicates into the first open one. Folded rows get `merged_into`
+  set and are hidden, never deleted. 90 s budget per refresh; the rest carries over.
+- The list shows titles only (`<details>` rows: title, stage, score, source count); opening one shows the brief.
+
 ## Editor Topics (My topics)
 
 The **My topics** tab on `/admin/candidates` lets the editor propose a topic (title, what they want to say,

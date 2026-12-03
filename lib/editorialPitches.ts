@@ -57,6 +57,8 @@ Explore contradictions, incentives, hidden operational costs, second-order effec
 and connections across different topics. Include practical decisions for buyers, agency owners, translators or product leaders.
 Do not simply recap launches or rename broad topics. A contrarian headline alone is not originality.
 Use recent published coverage and previous pitches to avoid repetition; explain a concrete new contribution.
+Each subject is kept as ONE suggestion: a pitch on a subject already in previous_pitches updates that suggestion rather than adding
+another. Only return such a pitch when new evidence sharpens it (a better title or question is welcome); spend the rest on distinct subjects.
 Semantic similarity is only one clue: compare contrasting evidence and distant developments too.
 Look for immediate decisions and longer shifts. Use older sources as baselines where they clarify what has changed.
 For a forward-looking idea, explain plausible consequences, what would have to happen, and what signals or counterevidence would change the outlook.

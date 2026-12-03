@@ -1,7 +1,7 @@
 import { randomUUID, createHash } from 'node:crypto'
 import type { createServiceClient } from '@/lib/supabase/server'
 import { getOpenAI } from '@/lib/openai'
-import { embedText } from '@/lib/embeddings'
+import { embedText, embedTexts } from '@/lib/embeddings'
 import {
   EVENT_DESCRIPTOR_SCHEMA,
   canonicalSourceUrl,
@@ -12,6 +12,17 @@ import {
 } from '@/lib/eventMatching'
 import { normalizePitch, pitchResponseSchema, PITCH_PROMPT, CRITIQUE_PROMPT } from '@/lib/editorialPitches'
 import { revalidateFactSurfaces } from '@/lib/revalidate'
+import {
+  SUBJECT_JUDGE_PROMPT,
+  mergeExisting,
+  mergeSubject,
+  parseEmbedding,
+  resolveSubjectMatch,
+  subjectJudgeSchema,
+  subjectShortlist,
+  subjectText,
+  type SubjectGroup
+} from '@/lib/storyGroupMerge'
 import type { SourceCandidate, EventDescriptor } from '@/lib/researchTypes'
 
 export type ResearchService = ReturnType<typeof createServiceClient>
@@ -253,7 +264,86 @@ export async function processPendingCandidates(
   return { processed, errors }
 }
 
+type PooledGroup = SubjectGroup & { embedding: number[] | null; subject_checked: boolean; created_at: string }
+
+const SUBJECT_MIGRATION = 'Apply Supabase migration 20261203_story_group_subjects.sql before refreshing article suggestions.'
+
+/** Every suggestion not already folded into another, open and dismissed alike. */
+async function loadSubjectPool(service: ResearchService): Promise<PooledGroup[]> {
+  const result = await service.from('story_groups')
+    .select('id,title,question,rationale,candidate_ids,pitch,dismissed,previous_titles,embedding,subject_checked,created_at')
+    .is('merged_into', null)
+    .order('created_at', { ascending: true })
+  if (result.error) {
+    if (['42703', 'PGRST204'].includes(result.error.code || '')) {
+      throw new Error(/pitch/i.test(result.error.message)
+        ? 'Apply Supabase migration 20261118_editorial_pitches.sql before refreshing editorial pitches.'
+        : SUBJECT_MIGRATION)
+    }
+    checked(result)
+  }
+  return (result.data || []).map(row => ({ ...row, embedding: parseEmbedding(row.embedding) })) as PooledGroup[]
+}
+
+async function sameSubjectIds(pitch: { title: string; question: string }, shortlist: { group: PooledGroup }[]) {
+  const ids = shortlist.map(entry => entry.group.id)
+  const response = await jsonModel(SUBJECT_JUDGE_PROMPT, {
+    new_pitch: { title: pitch.title, question: pitch.question },
+    existing: shortlist.map(entry => ({ id: entry.group.id, title: entry.group.title, question: entry.group.question }))
+  }, subjectJudgeSchema(ids))
+  return response.same_subject_ids
+}
+
+/**
+ * One-off cleanup that also runs on every refresh: suggestions saved before subjects were merged
+ * (or before this check) are compared once against the open suggestions, oldest first, and
+ * same-subject duplicates are folded into the first one. Folded rows keep `merged_into` rather
+ * than being deleted. Bounded by a time budget; the rest carries over to the next refresh.
+ */
+export async function consolidateStoryGroups(service: ResearchService, budgetMs = 90_000) {
+  const started = Date.now()
+  const pool = await loadSubjectPool(service)
+  const missing = pool.filter(group => !group.embedding)
+  for (let offset = 0; offset < missing.length; offset += 100) {
+    const chunk = missing.slice(offset, offset + 100)
+    const vectors = await embedTexts(chunk.map(subjectText))
+    for (const [index, group] of chunk.entries()) {
+      group.embedding = vectors[index]
+      checked(await service.from('story_groups').update({ embedding: vectors[index] }).eq('id', group.id))
+    }
+  }
+  const kept = pool.filter(group => group.subject_checked && !group.dismissed)
+  let merged = 0
+  let remaining = 0
+  for (const group of pool.filter(group => !group.subject_checked)) {
+    if (Date.now() - started > budgetMs) { remaining++; continue }
+    if (!group.dismissed && group.embedding) {
+      const shortlist = subjectShortlist(group.embedding, kept, group.id)
+      const match = shortlist.length
+        ? resolveSubjectMatch(shortlist, await sameSubjectIds(group, shortlist))
+        : { action: 'new' as const }
+      if (match.action === 'merge') {
+        const survivor = match.into
+        const update = mergeExisting(survivor, group)
+        const embedding = await embedText(subjectText(update))
+        checked(await service.from('story_groups')
+          .update({ ...update, embedding, updated_at: new Date().toISOString() }).eq('id', survivor.id))
+        Object.assign(survivor, update, { embedding })
+        checked(await service.from('story_groups')
+          .update({ merged_into: survivor.id, subject_checked: true }).eq('id', group.id))
+        merged++
+        continue
+      }
+      kept.push(group)
+    }
+    checked(await service.from('story_groups').update({ subject_checked: true }).eq('id', group.id))
+  }
+  return { merged, remaining }
+}
+
 export async function refreshStoryGroups(service: ResearchService) {
+  // Fold existing same-subject duplicates first; it does not depend on new evidence.
+  await consolidateStoryGroups(service)
   const pageSize = 500
   const candidatePage = () => service.from('source_candidates')
     .select('id,title,source_url,source_name,source_published_at,topics,entities,event_id,extracted_facts')
@@ -268,7 +358,8 @@ export async function refreshStoryGroups(service: ResearchService) {
   if (!rows.length) return
   // Probe the new column before model calls; a missing migration must not silently lose assessments.
   const historyResult = await service.from('story_groups')
-    .select('title,question,dismissed,pitch').order('created_at', { ascending: false }).limit(30)
+    .select('title,question,dismissed,pitch').is('merged_into', null)
+    .order('updated_at', { ascending: false }).limit(40)
   if (historyResult.error) {
     if (['42703', 'PGRST204'].includes(historyResult.error.code || '') && /pitch/i.test(historyResult.error.message)) {
       throw new Error('Apply Supabase migration 20261118_editorial_pitches.sql before refreshing editorial pitches.')
@@ -350,21 +441,52 @@ export async function refreshStoryGroups(service: ResearchService) {
   if (!Array.isArray(result.groups) || (result.groups.length && !groups.length)) {
     throw new Error('Article suggestions could not produce valid evidence-backed pitches after one repair attempt. Fact Flow processing is separate; saved sources and previous suggestions remain available.')
   }
-  for (const group of groups) {
+  // One suggestion per subject: a pitch on a subject already suggested updates that suggestion
+  // (sources merged, title may be reworded) instead of adding another variant of it.
+  const pool = await loadSubjectPool(service)
+  const vectors = groups.length ? await embedTexts(groups.map(subjectText)) : []
+  for (const [index, group] of groups.entries()) {
+    const embedding = vectors[index]
+    const now = new Date().toISOString()
     // Different editorial questions may legitimately use the same sources.
     const fingerprint = createHash('sha256').update(JSON.stringify([
       group.candidate_ids, group.question.toLowerCase().replace(/\s+/g, ' ').trim()
     ])).digest('hex')
-    const existing = checked(await service.from('story_groups').select('id,dismissed')
+    const existing = checked(await service.from('story_groups').select('id,dismissed,merged_into')
       .eq('fingerprint', fingerprint).maybeSingle())
     if (existing?.dismissed) continue
-    if (existing) {
+    if (existing && !existing.merged_into) {
       // An investigation can become ready when evidence changes, without reviving dismissed pitches.
-      checked(await service.from('story_groups').update(group).eq('id', existing.id).eq('dismissed', false))
-    } else {
-      checked(await service.from('story_groups').upsert({ fingerprint, ...group },
-        { onConflict: 'fingerprint', ignoreDuplicates: true }))
+      // Merge rather than replace, so a repeat of the original pitch keeps evidence absorbed since.
+      const pooled = pool.find(item => item.id === existing.id)
+      const update = pooled ? mergeSubject(pooled, group) : group
+      checked(await service.from('story_groups').update({ ...update, embedding, updated_at: now })
+        .eq('id', existing.id).eq('dismissed', false))
+      if (pooled) Object.assign(pooled, update, { embedding })
+      continue
     }
+    const folded = existing?.merged_into ? pool.find(item => item.id === existing.merged_into) : undefined
+    const shortlist = folded ? [] : subjectShortlist(embedding, pool)
+    const match = folded
+      ? (folded.dismissed ? { action: 'skip' as const } : { action: 'merge' as const, into: folded })
+      : shortlist.length ? resolveSubjectMatch(shortlist, await sameSubjectIds(group, shortlist)) : { action: 'new' as const }
+    if (match.action === 'skip') continue
+    if (match.action === 'merge') {
+      const update = mergeSubject(match.into, group)
+      const mergedEmbedding = await embedText(subjectText(update))
+      checked(await service.from('story_groups')
+        .update({ ...update, embedding: mergedEmbedding, updated_at: now }).eq('id', match.into.id))
+      Object.assign(match.into, update, { embedding: mergedEmbedding })
+      continue
+    }
+    const inserted = checked(await service.from('story_groups').upsert(
+      { fingerprint, ...group, embedding, subject_checked: true, previous_titles: [] },
+      { onConflict: 'fingerprint', ignoreDuplicates: true }
+    ).select('id,created_at'))
+    if (inserted?.[0]) pool.push({
+      ...group, id: inserted[0].id, created_at: inserted[0].created_at, dismissed: false,
+      previous_titles: [], embedding, subject_checked: true
+    })
   }
   checked(
     await service

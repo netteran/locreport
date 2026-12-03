@@ -10,9 +10,15 @@ new Function('exports', 'require', 'module', ts.transpileModule(
   fs.readFileSync('lib/editorialPitches.ts', 'utf8'),
   { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }
 ).outputText)(editorial.exports, require, editorial)
+const subjects = { exports: {} }
+new Function('exports', 'require', 'module', ts.transpileModule(
+  fs.readFileSync('lib/storyGroupMerge.ts', 'utf8'),
+  { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }
+).outputText)(subjects.exports, require, subjects)
 const m = { exports: {} }
 const dependencies = {
   '@/lib/editorialPitches': editorial.exports,
+  '@/lib/storyGroupMerge': subjects.exports,
   '@/lib/openai': { getOpenAI: () => assert.fail('A locked batch must not call a model') },
   '@/lib/embeddings': {},
   '@/lib/eventMatching': {},
@@ -115,11 +121,14 @@ test('article suggestions retain old and uncertain evidence without requiring an
     from(table) {
       const q = {
         select() { return q },
-        eq(key, value) { filters.push([table, key, value]); return q },
+        eq(key, value) { filters.push([table, key, value]); return q }, is() { return q },
         gte() { assert.fail('Waiting evidence must not expire from suggestions') },
         order() { return q }, limit() { return q }, lte() { return q },
         maybeSingle: async () => ({ data: null, error: null }),
-        upsert: async data => { writes.push([table, data]); return { data: null, error: null } },
+        upsert(data) {
+          writes.push([table, data])
+          return { select: async () => ({ data: [], error: null }), then: resolve => Promise.resolve({ data: null, error: null }).then(resolve) }
+        },
         then(resolve, reject) { return Promise.resolve({ data: table === 'source_candidates' ? rows : [], error: null }).then(resolve, reject) }
       }
       return q
@@ -141,7 +150,7 @@ test('article suggestions retain old and uncertain evidence without requiring an
         scores: { reader_value: 4, originality: 4, evidence: 4 }
       }] }) } }] }
     } } } })
-  } : dependencies[id] || require(id), fixture)
+  } : id === '@/lib/embeddings' ? { embedTexts: async texts => texts.map(() => [1]) } : dependencies[id] || require(id), fixture)
   await fixture.exports.refreshStoryGroups(service)
   assert.deepEqual(JSON.parse(request.messages[1].content).sources.map(s => s.id), ['old', 'uncertain'])
   assert.deepEqual(writes.find(([table]) => table === 'story_groups')[1].candidate_ids, ['old', 'uncertain'])
