@@ -40,24 +40,37 @@ test('an open match wins over a dismissed one; a dismissed-only match is skipped
   assert.equal(merge.resolveSubjectMatch([open], ['unknown']).action, 'new')
 })
 
-test('merging rephrases the title, accumulates sources and keeps old source notes', () => {
+test('merging keeps the topic name, adds the new angle, accumulates sources and keeps old source notes', () => {
   const existing = group('old', { title: 'Minority languages and AI', candidate_ids: ['s1', 's2'], pitch: pitch(['s1', 's2'], 'old'), previous_titles: ['First wording'] })
   const incoming = { title: 'Who pays for minority-language AI?', question: 'New q', rationale: '', candidate_ids: ['s2', 's3'], pitch: pitch(['s2', 's3'], 'new') }
   const merged = merge.mergeSubject(existing, incoming)
-  assert.equal(merged.title, 'Who pays for minority-language AI?')
+  assert.equal(merged.title, 'Minority languages and AI')
+  assert.equal(merged.question, 'New q')
   assert.equal(merged.rationale, 'r')
   assert.deepEqual(merged.candidate_ids, ['s2', 's3', 's1'])
   assert.deepEqual(merged.pitch.source_contributions.map(c => c.contribution), ['new s2', 'new s3', 'old s1'])
-  assert.deepEqual(merged.previous_titles, ['Minority languages and AI', 'First wording'])
+  assert.deepEqual(merged.previous_titles, ['Who pays for minority-language AI?', 'First wording'])
+  const renamed = merge.mergeSubject(existing, incoming, 'Low-resource languages in AI')
+  assert.equal(renamed.title, 'Low-resource languages in AI')
+  assert.deepEqual(renamed.previous_titles, ['Who pays for minority-language AI?', 'Minority languages and AI', 'First wording'])
 })
 
-test('a repeated title is not listed as an earlier title, and sources are capped', () => {
-  const ids = Array.from({ length: 20 }, (_, i) => `s${i}`)
+test('angle titles skip the topic name and repeats, and sources are capped', () => {
+  const ids = Array.from({ length: 50 }, (_, i) => `s${i}`)
   const existing = group('old', { title: 'Same', candidate_ids: ids })
   const merged = merge.mergeSubject(existing, { title: 'same', question: 'q', rationale: 'r', candidate_ids: ['n'], pitch: pitch(['n']) })
   assert.deepEqual(merged.previous_titles, [])
   assert.equal(merged.candidate_ids.length, merge.MAX_SUBJECT_SOURCES)
   assert.equal(merged.candidate_ids[0], 'n')
+  assert.deepEqual(merge.angleTitles('Topic', ['A', 'a', ' topic ', null, 'B']), ['A', 'B'])
+})
+
+test('topic names are trimmed and bounded', () => {
+  assert.equal(merge.topicTitle('  "AI dubbing   quality" '), 'AI dubbing quality')
+  assert.equal(merge.topicTitle(''), null)
+  assert.equal(merge.topicTitle('x'.repeat(91)), null)
+  assert.equal(merge.topicTitle(undefined), null)
+  assert.deepEqual(merge.subjectJudgeSchema([]).properties.same_subject_ids.items.enum, ['none'])
 })
 
 test('cleanup keeps an assessment even when only the older duplicate has one', () => {
@@ -65,8 +78,11 @@ test('cleanup keeps an assessment even when only the older duplicate has one', (
   const newer = group('new', { pitch: null, candidate_ids: ['s9'] })
   const merged = merge.mergeExisting(survivor, newer)
   assert.ok(merged.pitch)
+  assert.equal(merged.title, 'Title old')
   assert.deepEqual(merged.candidate_ids.sort(), ['s1', 's9'])
   assert.ok(merged.previous_titles.includes('Title new'))
-  const both = merge.mergeExisting(survivor, group('newer', { candidate_ids: ['s2'], pitch: pitch(['s2'], 'n') }))
-  assert.equal(both.title, 'Title newer')
+  const both = merge.mergeExisting(survivor, group('newer', { candidate_ids: ['s2'], pitch: pitch(['s2'], 'n') }), 'Broad topic')
+  assert.equal(both.title, 'Broad topic')
+  assert.equal(both.question, 'Question newer')
+  assert.deepEqual(both.previous_titles, ['Title newer', 'Title old'])
 })

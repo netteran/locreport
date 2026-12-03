@@ -19,6 +19,7 @@ export default function CandidatesPage() {
     candidates: SourceCandidate[]
     groups: StoryGroup[]
     suggestionSources?: SuggestionSource[]
+    grouped?: boolean
     events: Event[]
     compositions: Composition[]
   }>({ candidates: [], groups: [], events: [], compositions: [] })
@@ -37,7 +38,8 @@ export default function CandidatesPage() {
   const [readyTopics, setReadyTopics] = useState(0)
   const [suggestionQuery, setSuggestionQuery] = useState(''),
     [checkedSuggestions, setCheckedSuggestions] = useState<string[]>([]),
-    [confirmDismiss, setConfirmDismiss] = useState(false)
+    [confirmDismiss, setConfirmDismiss] = useState(false),
+    [regroupStatus, setRegroupStatus] = useState('')
   // The topic-ready email links to ?tab=topics. Read it after mount rather than with
   // useSearchParams, which would need a Suspense boundary around this client page.
   useEffect(() => {
@@ -69,8 +71,8 @@ export default function CandidatesPage() {
       group,
       candidates: group.candidate_ids.map(id => sources.get(id))
         .filter((source): source is SuggestionSource => source?.status === 'available')
-    })).filter(({ candidates }) => candidates.length > 0)
-      .sort((a, b) => (b.group.pitch?.score ?? 0) - (a.group.pitch?.score ?? 0))
+    // Every open topic is listed, including one whose sources are all used or reserved for now.
+    })).sort((a, b) => (b.group.pitch?.score ?? 0) - (a.group.pitch?.score ?? 0))
   }, [data.candidates, data.groups, data.suggestionSources])
   const shownSuggestions = useMemo(() => {
     if (!searchTerms(suggestionQuery).length) return suggestions
@@ -86,6 +88,33 @@ export default function CandidatesPage() {
       ? current.filter(id => !ids.includes(id))
       : [...new Set([...current, ...ids])])
     setConfirmDismiss(false)
+  }
+  /** Fold open suggestions into broad topics, one bounded server call at a time. */
+  async function regroup() {
+    setError('')
+    setBusy(true)
+    let merged = 0
+    try {
+      for (let call = 0; call < 30; call++) {
+        setRegroupStatus(`Grouping into broad topics… ${merged} merged so far`)
+        const r = await fetch('/api/research/process', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ stage: 'regroup' })
+        })
+        const d = await r.json()
+        if (!r.ok) throw new Error(d.error || 'Grouping failed')
+        merged += d.merged || 0
+        if (!d.remaining) {
+          setRegroupStatus(`Done: ${merged} ${merged === 1 ? 'suggestion' : 'suggestions'} merged into broader topics.`)
+          break
+        }
+      }
+      await load()
+    } catch (e) {
+      setRegroupStatus('')
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
   }
   function toggleSuggestion(id: string) {
     setCheckedSuggestions(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id])
@@ -353,8 +382,15 @@ export default function CandidatesPage() {
       {tab === 'topics' && <TopicsPanel onReadyCount={setReadyTopics} />}
       {tab === 'groups' && (
         <>
-          <ResearchProcessButton label="Refresh suggestions" disabled={busy} onDone={load} />
-          <p className="text-sm" style={{ color: 'var(--muted)' }}>Find original angles across the collected evidence, from immediate decisions to longer-term shifts. Each subject appears once and is updated as new evidence arrives. Open a title to see the brief, supporting sources and any reporting still needed.</p>
+          <div className="flex flex-wrap items-start gap-3">
+            <ResearchProcessButton label="Refresh suggestions" disabled={busy} onDone={load} />
+            <Button variant="secondary" disabled={busy || data.grouped === false} onClick={regroup}>Group into broad topics</Button>
+          </div>
+          {regroupStatus && <p role="status" className="text-sm">{regroupStatus}</p>}
+          {data.grouped === false && (
+            <p role="alert" className="text-sm text-red-600">Suggestions are not grouped yet: apply Supabase migration 20261203_story_group_subjects.sql, then press Group into broad topics.</p>
+          )}
+          <p className="text-sm" style={{ color: 'var(--muted)' }}>Suggestions are broad topics that gather evidence over time; new sources are added to an existing topic, and a refresh opens at most one new topic. You choose the angle when you start writing. Open a title to see the latest angle, earlier angles and the supporting sources. <strong style={{ color: 'var(--text)' }}>{suggestions.length} open {suggestions.length === 1 ? 'topic' : 'topics'}</strong>, all listed below.</p>
           {suggestions.length > 0 && (
             <div className="flex flex-wrap items-center gap-3">
               <Input
@@ -426,7 +462,7 @@ export default function CandidatesPage() {
               <div className="space-y-3 px-4 pb-4 sm:pl-10">
               {!!g.previous_titles?.length && (
                 <p className="text-xs" style={{ color: 'var(--muted)' }}>
-                  Also suggested as: {g.previous_titles.map(title => `“${title}”`).join(' · ')}
+                  Angles suggested so far: {g.previous_titles.map(title => `“${title}”`).join(' · ')}
                 </p>
               )}
               <p>{g.question}</p>
@@ -458,6 +494,7 @@ export default function CandidatesPage() {
                   </li>
                 ))}
               </ul>
+              {!candidates.length && <p className="text-xs" style={{ color: 'var(--muted)' }}>All of this topic’s sources are used or reserved right now. New evidence will be added here as it arrives.</p>}
               {candidates.length !== g.candidate_ids.length && <p className="text-xs" style={{ color: 'var(--muted)' }}>Some supporting sources are no longer available and are left out. Refresh suggestions to reassess this pitch.</p>}
               {candidates.length > chosen.length && <p className="text-xs" style={{ color: 'var(--muted)' }}>An article takes up to 8 sources; the first 8 are preselected and you can change them on the next screen.</p>}
               <div className="flex flex-wrap gap-3">
@@ -467,7 +504,8 @@ export default function CandidatesPage() {
                     run(() =>
                       combine(
                         chosen.map((c) => c.id),
-                        g.title,
+                        // The topic name is broad; start from the latest article angle, editable next.
+                        g.previous_titles?.[0] || g.title,
                         pitchEditorialDirection(g, chosen)
                       )
                     )

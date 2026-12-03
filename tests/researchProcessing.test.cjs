@@ -123,6 +123,7 @@ test('article suggestions retain old and uncertain evidence without requiring an
         select() { return q },
         eq(key, value) { filters.push([table, key, value]); return q }, is() { return q },
         gte() { assert.fail('Waiting evidence must not expire from suggestions') },
+        update() { return q },
         order() { return q }, limit() { return q }, lte() { return q },
         maybeSingle: async () => ({ data: null, error: null }),
         upsert(data) {
@@ -141,6 +142,9 @@ test('article suggestions retain old and uncertain evidence without requiring an
     { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }
   ).outputText)(fixture.exports, id => id === '@/lib/openai' ? {
     getOpenAI: () => ({ chat: { completions: { create: async input => {
+      if (/BROAD TOPICS/.test(input.messages[0].content)) {
+        return { choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ same_subject_ids: [], topic_title: 'Related analysis' }) } }] }
+      }
       request = input
       return { choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ groups: [{
         title: 'A related analysis', question: 'What changed?', rationale: 'Complementary evidence', candidate_ids: ['old', 'uncertain'],
@@ -150,7 +154,7 @@ test('article suggestions retain old and uncertain evidence without requiring an
         scores: { reader_value: 4, originality: 4, evidence: 4 }
       }] }) } }] }
     } } } })
-  } : id === '@/lib/embeddings' ? { embedTexts: async texts => texts.map(() => [1]) } : dependencies[id] || require(id), fixture)
+  } : id === '@/lib/embeddings' ? { embedTexts: async texts => texts.map(() => [1]), embedText: async () => [1] } : dependencies[id] || require(id), fixture)
   await fixture.exports.refreshStoryGroups(service)
   assert.deepEqual(JSON.parse(request.messages[1].content).sources.map(s => s.id), ['old', 'uncertain'])
   assert.deepEqual(writes.find(([table]) => table === 'story_groups')[1].candidate_ids, ['old', 'uncertain'])
