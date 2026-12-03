@@ -25,3 +25,20 @@ export function filterCandidates(candidates: SourceCandidate[], filters: {
     return sort === 'published-asc' ? difference : -difference
   })
 }
+
+/** Search terms, separated by spaces or "+" ("cost+AI+hidden"), lowercased. */
+export function searchTerms(query: string): string[] {
+  return query.toLowerCase().split(/[\s+]+/).filter(Boolean)
+}
+
+/**
+ * True when every term starts a word somewhere in `text`, so "cost" finds "costs" but
+ * "ai" does not match inside "said". An empty query matches everything.
+ */
+export function matchesAllTerms(text: string, query: string): boolean {
+  const haystack = text.toLowerCase()
+  return searchTerms(query).every(term => {
+    const escaped = term.replace(/[.*?^${}()|[\]\\]/g, '\\$&')
+    return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}`, 'u').test(haystack)
+  })
+}

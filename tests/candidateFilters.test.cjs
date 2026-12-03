@@ -6,7 +6,7 @@ const mod = { exports: {} }
 new Function('exports', 'require', 'module', ts.transpileModule(fs.readFileSync('lib/candidateFilters.ts', 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS }
 }).outputText)(mod.exports, require, mod)
-const { filterCandidates, publisherName } = mod.exports
+const { filterCandidates, publisherName, matchesAllTerms, searchTerms } = mod.exports
 const defaults = { status: 'available', query: '', publisher: '', dateFrom: '', dateTo: '', sort: 'published-desc' }
 const candidates = [
   { id: 'early', title: 'First report', source_name: ' Publisher A ', source_feed_id: 'shared-feed', source_published_at: '2026-11-01T00:00:00Z', created_at: '2026-11-15', status: 'available', topics: ['AI'], entities: [] },
@@ -32,4 +32,22 @@ test('sorts by publication or collection and leaves undated publications last', 
   assert.deepEqual(ids({ sort: 'published-asc' }), ['early', 'late', 'unknown'])
   assert.deepEqual(ids({ sort: 'collected-desc' }), ['early', 'late', 'unknown'])
   assert.deepEqual(candidates.map(c => c.id), ['early', 'late', 'unknown', 'used'])
+})
+
+test('suggestion search takes + or spaces between keywords and needs every one', () => {
+  const text = 'The hidden cost of AI translation — Slator'
+  assert.deepEqual(searchTerms(' cost+AI  hidden+ '), ['cost', 'ai', 'hidden'])
+  assert.equal(matchesAllTerms(text, 'cost+AI+hidden'), true)
+  assert.equal(matchesAllTerms(text, 'cost AI hidden'), true)
+  assert.equal(matchesAllTerms(text, 'cost+AI+budget'), false)
+  assert.equal(matchesAllTerms(text, ''), true)
+  assert.equal(matchesAllTerms(text, '+'), true)
+})
+
+test('suggestion search matches at word starts, not inside words', () => {
+  assert.equal(matchesAllTerms('The CEO said revenue grew', 'ai'), false)
+  assert.equal(matchesAllTerms('Rising costs of localization', 'cost'), true)
+  assert.equal(matchesAllTerms('Open-source AI (2026)', 'source+2026'), true)
+  assert.equal(matchesAllTerms('Języki mniejszościowe i AI', 'mniejsz'), true)
+  assert.equal(matchesAllTerms('C++ tooling', 'c+tooling'), true)
 })

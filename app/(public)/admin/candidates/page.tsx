@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { SourceCandidate, StoryGroup, Composition } from '@/lib/researchTypes'
-import { filterCandidates, publisherName } from '@/lib/candidateFilters'
+import { filterCandidates, matchesAllTerms, publisherName, searchTerms } from '@/lib/candidateFilters'
 import { ResearchProcessButton } from '@/components/ResearchProcessButton'
 import { pitchEditorialDirection } from '@/lib/compositionBrief'
 import { TopicsPanel } from './TopicsPanel'
@@ -73,13 +73,9 @@ export default function CandidatesPage() {
       .sort((a, b) => (b.group.pitch?.score ?? 0) - (a.group.pitch?.score ?? 0))
   }, [data.candidates, data.groups, data.suggestionSources])
   const shownSuggestions = useMemo(() => {
-    const terms = suggestionQuery.toLowerCase().split(/\s+/).filter(Boolean)
-    if (!terms.length) return suggestions
-    return suggestions.filter(({ group: g, candidates }) => {
-      const text = [g.title, ...(g.previous_titles ?? []), g.question, g.rationale,
-        ...candidates.flatMap(c => [c.title, publisherName(c)])].join(' ').toLowerCase()
-      return terms.every(term => text.includes(term))
-    })
+    if (!searchTerms(suggestionQuery).length) return suggestions
+    return suggestions.filter(({ group: g, candidates }) => matchesAllTerms([g.title, ...(g.previous_titles ?? []),
+      g.question, g.rationale, ...candidates.flatMap(c => [c.title, publisherName(c)])].join(' '), suggestionQuery))
   }, [suggestions, suggestionQuery])
   // Only checked rows the current search shows are dismissed, so a hidden selection never goes with them.
   const selectedShown = shownSuggestions.filter(({ group }) => checkedSuggestions.includes(group.id)).map(({ group }) => group.id)
@@ -364,7 +360,7 @@ export default function CandidatesPage() {
               <Input
                 type="search"
                 aria-label="Search suggested articles"
-                placeholder="Search titles, briefs and sources"
+                placeholder="Search, e.g. cost+AI+hidden"
                 value={suggestionQuery}
                 onChange={e => { setSuggestionQuery(e.target.value); setConfirmDismiss(false) }}
                 className="min-w-0 flex-1 basis-60"
