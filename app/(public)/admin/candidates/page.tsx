@@ -35,6 +35,9 @@ export default function CandidatesPage() {
   const [mergeFrom, setMergeFrom] = useState(''),
     [mergeInto, setMergeInto] = useState('')
   const [readyTopics, setReadyTopics] = useState(0)
+  const [suggestionQuery, setSuggestionQuery] = useState(''),
+    [checkedSuggestions, setCheckedSuggestions] = useState<string[]>([]),
+    [confirmDismiss, setConfirmDismiss] = useState(false)
   // The topic-ready email links to ?tab=topics. Read it after mount rather than with
   // useSearchParams, which would need a Suspense boundary around this client page.
   useEffect(() => {
@@ -69,6 +72,29 @@ export default function CandidatesPage() {
     })).filter(({ candidates }) => candidates.length > 0)
       .sort((a, b) => (b.group.pitch?.score ?? 0) - (a.group.pitch?.score ?? 0))
   }, [data.candidates, data.groups, data.suggestionSources])
+  const shownSuggestions = useMemo(() => {
+    const terms = suggestionQuery.toLowerCase().split(/\s+/).filter(Boolean)
+    if (!terms.length) return suggestions
+    return suggestions.filter(({ group: g, candidates }) => {
+      const text = [g.title, ...(g.previous_titles ?? []), g.question, g.rationale,
+        ...candidates.flatMap(c => [c.title, publisherName(c)])].join(' ').toLowerCase()
+      return terms.every(term => text.includes(term))
+    })
+  }, [suggestions, suggestionQuery])
+  // Only checked rows the current search shows are dismissed, so a hidden selection never goes with them.
+  const selectedShown = shownSuggestions.filter(({ group }) => checkedSuggestions.includes(group.id)).map(({ group }) => group.id)
+  const allShownSelected = shownSuggestions.length > 0 && selectedShown.length === shownSuggestions.length
+  function toggleAllShown() {
+    const ids = shownSuggestions.map(({ group }) => group.id)
+    setCheckedSuggestions(current => allShownSelected
+      ? current.filter(id => !ids.includes(id))
+      : [...new Set([...current, ...ids])])
+    setConfirmDismiss(false)
+  }
+  function toggleSuggestion(id: string) {
+    setCheckedSuggestions(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id])
+    setConfirmDismiss(false)
+  }
   async function run(action: () => Promise<void>) {
     setBusy(true)
     setError('')
@@ -333,12 +359,65 @@ export default function CandidatesPage() {
         <>
           <ResearchProcessButton label="Refresh suggestions" disabled={busy} onDone={load} />
           <p className="text-sm" style={{ color: 'var(--muted)' }}>Find original angles across the collected evidence, from immediate decisions to longer-term shifts. Each subject appears once and is updated as new evidence arrives. Open a title to see the brief, supporting sources and any reporting still needed.</p>
-          {suggestions.length > 0 && <div className="border rounded-lg divide-y" style={{ borderColor: 'var(--border)' }}>
-          {suggestions.map(({ group: g, candidates }) => {
+          {suggestions.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3">
+              <Input
+                type="search"
+                aria-label="Search suggested articles"
+                placeholder="Search titles, briefs and sources"
+                value={suggestionQuery}
+                onChange={e => { setSuggestionQuery(e.target.value); setConfirmDismiss(false) }}
+                className="min-w-0 flex-1 basis-60"
+              />
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={allShownSelected}
+                  ref={el => { if (el) el.indeterminate = selectedShown.length > 0 && !allShownSelected }}
+                  disabled={!shownSuggestions.length}
+                  onChange={toggleAllShown}
+                />
+                Select all {suggestionQuery.trim() ? 'results' : ''} ({shownSuggestions.length})
+              </label>
+              {!confirmDismiss ? (
+                <Button variant="ghost" disabled={busy || !selectedShown.length} onClick={() => setConfirmDismiss(true)}>
+                  Dismiss selected{selectedShown.length ? ` (${selectedShown.length})` : ''}
+                </Button>
+              ) : (
+                <span className="flex flex-wrap items-center gap-2 text-sm">
+                  Dismiss {selectedShown.length} {selectedShown.length === 1 ? 'suggestion' : 'suggestions'}?
+                  <Button
+                    disabled={busy}
+                    onClick={() => run(async () => {
+                      await patch({ group_ids: selectedShown })
+                      setCheckedSuggestions(current => current.filter(id => !selectedShown.includes(id)))
+                      setConfirmDismiss(false)
+                    })}
+                  >
+                    Yes, dismiss
+                  </Button>
+                  <Button variant="ghost" disabled={busy} onClick={() => setConfirmDismiss(false)}>Cancel</Button>
+                </span>
+              )}
+            </div>
+          )}
+          {suggestions.length > 0 && !shownSuggestions.length && (
+            <p className="text-sm">No suggestions match this search.</p>
+          )}
+          {shownSuggestions.length > 0 && <div className="border rounded-lg divide-y" style={{ borderColor: 'var(--border)' }}>
+          {shownSuggestions.map(({ group: g, candidates }) => {
             const chosen = candidates.slice(0, 8)
             return (
-            <details key={g.id} className="group/suggestion" style={{ borderColor: 'var(--border)' }}>
-              <summary className="flex cursor-pointer list-none items-baseline gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+            <div key={g.id} className="flex items-start gap-1 pl-3" style={{ borderColor: 'var(--border)' }}>
+            <input
+              type="checkbox"
+              className="mt-4 shrink-0"
+              aria-label={`Select ${g.title}`}
+              checked={checkedSuggestions.includes(g.id)}
+              onChange={() => toggleSuggestion(g.id)}
+            />
+            <details className="group/suggestion min-w-0 flex-1" style={{ borderColor: 'var(--border)' }}>
+              <summary className="flex cursor-pointer list-none items-baseline gap-3 px-3 py-3 [&::-webkit-details-marker]:hidden">
                 <span aria-hidden="true" className="shrink-0 text-xs transition-transform group-open/suggestion:rotate-90" style={{ color: 'var(--muted)' }}>▸</span>
                 <span className="min-w-0 flex-1 sm:flex sm:items-baseline sm:justify-between sm:gap-3">
                 <span className="block font-semibold">{g.title}</span>
@@ -410,6 +489,7 @@ export default function CandidatesPage() {
               </div>
               </div>
             </details>
+            </div>
             )
           })}
           </div>}
