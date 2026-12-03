@@ -22,6 +22,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       catch { return NextResponse.json({ error: 'Use a valid http or https source URL' }, { status: 400 }) }
     } else patch.source_url = null
   }
+  if ('source_name' in body) {
+    if (body.source_name !== null && typeof body.source_name !== 'string') return NextResponse.json({ error: 'Source text must be text' }, { status: 400 })
+    const name = typeof body.source_name === 'string' ? body.source_name.replace(/\s+/g, ' ').trim() : ''
+    if (name.length > 200) return NextResponse.json({ error: 'Source text must be 200 characters or fewer' }, { status: 400 })
+    patch.source_name = name || null
+  }
   if ('article_id' in body) {
     if (body.article_id !== null && (typeof body.article_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.article_id)))
       return NextResponse.json({ error: 'Invalid article' }, { status: 400 })

@@ -16,6 +16,15 @@ test('fact editor authenticates and validates original source links without alte
  assert.equal((await f.patch({source_url:'https://new.test/path',content:' Updated content '})).status,200)
  assert.deepEqual(f.writes[0],{source_url:'https://new.test/path',content:'Updated content'})
 })
+test('fact editor saves the source text shown beside the source link',async()=>{
+ const f=fixture()
+ for(const source_name of [42,{},'x'.repeat(201)])assert.equal((await f.patch({source_name})).status,400)
+ assert.equal(f.writes.length,0)
+ assert.equal((await f.patch({source_url:'https://slator.test/story',source_name:'  Slator   News '})).status,200)
+ assert.deepEqual(f.writes[0],{source_url:'https://slator.test/story',source_name:'Slator News'})
+ assert.equal((await f.patch({source_name:'   '})).status,200)
+ assert.deepEqual(f.writes[1],{source_name:null},'blank text clears it so the site falls back to "Original reporting"')
+})
 test('publishing uses the effective new source and never leaves a published fact without a usable destination',async()=>{
  const f=fixture();assert.equal((await f.patch({source_url:null})).status,400)
  f.current.source_url=null;f.current.status='pending'
