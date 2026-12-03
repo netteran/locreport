@@ -41,6 +41,9 @@ export interface StoryGroup {
   rationale: string
   candidate_ids: string[]
   dismissed: boolean
+  /** Earlier titles of this subject, from pitches merged into it. */
+  previous_titles?: string[] | null
+  updated_at?: string
 }
 
 export interface Composition {

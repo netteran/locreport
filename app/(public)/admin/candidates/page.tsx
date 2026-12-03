@@ -332,17 +332,28 @@ export default function CandidatesPage() {
       {tab === 'groups' && (
         <>
           <ResearchProcessButton label="Refresh suggestions" disabled={busy} onDone={load} />
-          <p className="text-sm" style={{ color: 'var(--muted)' }}>Find original angles across the collected evidence, from immediate decisions to longer-term shifts. Open a brief to review supporting sources and any reporting still needed.</p>
-          {suggestions.map(({ group: g, candidates }) => (
-            <section
-              key={g.id}
-              className="border rounded-lg p-4 space-y-3"
-              style={{ borderColor: 'var(--border)' }}
-            >
-              <div className="flex flex-wrap justify-between gap-2">
-                <h2 className="font-semibold">{g.title}</h2>
-                {g.pitch && <span className="text-xs" style={{ color: 'var(--muted)' }}>Editorial assessment: {g.pitch.score}/100</span>}
-              </div>
+          <p className="text-sm" style={{ color: 'var(--muted)' }}>Find original angles across the collected evidence, from immediate decisions to longer-term shifts. Each subject appears once and is updated as new evidence arrives. Open a title to see the brief, supporting sources and any reporting still needed.</p>
+          {suggestions.length > 0 && <div className="border rounded-lg divide-y" style={{ borderColor: 'var(--border)' }}>
+          {suggestions.map(({ group: g, candidates }) => {
+            const chosen = candidates.slice(0, 8)
+            return (
+            <details key={g.id} className="group/suggestion" style={{ borderColor: 'var(--border)' }}>
+              <summary className="flex cursor-pointer list-none items-baseline gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+                <span aria-hidden="true" className="shrink-0 text-xs transition-transform group-open/suggestion:rotate-90" style={{ color: 'var(--muted)' }}>▸</span>
+                <span className="min-w-0 flex-1 sm:flex sm:items-baseline sm:justify-between sm:gap-3">
+                <span className="block font-semibold">{g.title}</span>
+                <span className="mt-1 block shrink-0 text-xs sm:mt-0" style={{ color: 'var(--muted)' }}>
+                  {g.pitch?.stage === 'ready' ? 'Ready' : g.pitch ? 'Investigate' : 'Unassessed'}
+                  {g.pitch && <> · {g.pitch.score}/100</>} · {candidates.length} {candidates.length === 1 ? 'source' : 'sources'}
+                </span>
+                </span>
+              </summary>
+              <div className="space-y-3 px-4 pb-4 sm:pl-10">
+              {!!g.previous_titles?.length && (
+                <p className="text-xs" style={{ color: 'var(--muted)' }}>
+                  Also suggested as: {g.previous_titles.map(title => `“${title}”`).join(' · ')}
+                </p>
+              )}
               <p>{g.question}</p>
               <p className="text-sm" style={{ color: 'var(--muted)' }}>
                 {g.rationale}
@@ -371,33 +382,37 @@ export default function CandidatesPage() {
                     {g.pitch?.source_contributions.find(item => item.candidate_id === c.id)?.contribution && <p style={{ color: 'var(--muted)' }}>{g.pitch.source_contributions.find(item => item.candidate_id === c.id)?.contribution}</p>}
                   </li>
                 ))}
-                  </ul>
-                  {candidates.length !== g.candidate_ids.length && <p className="text-xs" style={{ color: 'var(--muted)' }}>Some supporting sources are no longer available. Refresh suggestions to reassess this pitch before developing it.</p>}
-                  <div className="flex flex-wrap gap-3">
-                    <Button
-                      disabled={busy || candidates.length !== g.candidate_ids.length}
-                      onClick={() =>
-                        run(() =>
-                          combine(
-                            candidates.map((c) => c.id),
-                            g.title,
-                            pitchEditorialDirection(g, candidates)
-                          )
-                        )
-                      }
-                    >
-                      Choose sources & direction
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      disabled={busy}
-                      onClick={() => run(() => patch({ group_id: g.id }))}
-                    >
-                      Dismiss suggestion
-                    </Button>
-                  </div>
-                </section>
-          ))}
+              </ul>
+              {candidates.length !== g.candidate_ids.length && <p className="text-xs" style={{ color: 'var(--muted)' }}>Some supporting sources are no longer available and are left out. Refresh suggestions to reassess this pitch.</p>}
+              {candidates.length > chosen.length && <p className="text-xs" style={{ color: 'var(--muted)' }}>An article takes up to 8 sources; the first 8 are preselected and you can change them on the next screen.</p>}
+              <div className="flex flex-wrap gap-3">
+                <Button
+                  disabled={busy || !chosen.length}
+                  onClick={() =>
+                    run(() =>
+                      combine(
+                        chosen.map((c) => c.id),
+                        g.title,
+                        pitchEditorialDirection(g, chosen)
+                      )
+                    )
+                  }
+                >
+                  Choose sources & direction
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => run(() => patch({ group_id: g.id }))}
+                >
+                  Dismiss suggestion
+                </Button>
+              </div>
+              </div>
+            </details>
+            )
+          })}
+          </div>}
           {!suggestions.length && (
             <p className="text-sm">No available suggestions. Refresh suggestions to assess the collected evidence.</p>
           )}

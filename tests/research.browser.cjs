@@ -267,12 +267,19 @@ const investigationPitch = { ...readyPitch, id: 'investigation-pitch', title: 'W
       generationCalls = 0
       await page.goto(base + '/admin/candidates')
       await page.getByRole('button', { name: 'Suggested articles', exact: true }).click()
-      await page.getByRole('heading', { name: readyPitch.title, exact: true }).waitFor()
-      await page.getByRole('heading', { name: investigationPitch.title, exact: true }).waitFor()
-      const card = page.locator('section').filter({ has: page.getByRole('heading', { name: pitch.title, exact: true }) })
+      // The list shows titles only; opening one reveals its brief, evidence and actions.
+      const suggestion = title => page.locator('details').filter({ has: page.locator('summary', { hasText: title }) })
+      await suggestion(readyPitch.title).waitFor()
+      await suggestion(investigationPitch.title).waitFor()
+      assert.equal(await page.getByText(readyPitch.question, { exact: true }).isVisible(), false)
+      const card = suggestion(pitch.title)
+      await card.locator('summary').click()
+      await card.getByText(pitch.question, { exact: true }).waitFor()
       if (pitch.pitch.stage === 'investigate') {
-        const stale = page.locator('section').filter({ has: page.getByRole('heading', { name: 'A pitch with unavailable evidence', exact: true }) })
-        assert.equal(await stale.getByRole('button', { name: 'Choose sources & direction', exact: true }).isDisabled(), true)
+        const stale = suggestion('A pitch with unavailable evidence')
+        await stale.locator('summary').click()
+        await stale.getByText(/no longer available and are left out/).waitFor()
+        assert.equal(await stale.getByRole('button', { name: 'Choose sources & direction', exact: true }).isDisabled(), false)
         await page.screenshot({ path: 'work/investigation-preview/suggested-investigations.png', fullPage: true })
       }
       await card.getByRole('button', { name: 'Choose sources & direction', exact: true }).click()

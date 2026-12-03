@@ -18,7 +18,7 @@ export function pitchEditorialDirection(group: StoryGroup, sources: Pick<SourceC
     `Reader and decision:\n${pitch.audience}`,
     `Editorial contribution:\n${pitch.originality}`,
     `Counterargument to test:\n${pitch.counterargument}`,
-    `Source contributions (editorial assessments to check against the selected evidence):\n${pitch.source_contributions.map(item => {
+    `Source contributions (editorial assessments to check against the selected evidence):\n${pitch.source_contributions.filter(item => sources.some(source => source.id === item.candidate_id)).map(item => {
       const source = sources.find(source => source.id === item.candidate_id)
       return `- ${source?.title.slice(0, 250) || item.candidate_id}: ${item.contribution}`
     }).join('\n')}`,
