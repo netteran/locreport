@@ -117,7 +117,11 @@ test('one refresh opens at most one new topic, while cache also tracks coverage 
   const saved = f.writes.filter(w => w.table === 'story_groups')
   assert.equal(saved.length, subjects.MAX_NEW_TOPICS_PER_REFRESH)
   assert.equal(saved[0].data.subject_checked, true)
-  const signature = f.writes.find(w => w.table === 'settings').data.value
+  assert.ok(!f.writes.some(w => w.table === 'settings' && w.data.key === 'research_group_signature'),
+    'a held-back pitch leaves the batch unmarked so the next refresh reconsiders it')
+  const single = fixture({ results: [{ groups: [base] }, { groups: [base] }] })
+  await single.run()
+  const signature = single.writes.find(w => w.table === 'settings' && w.data.key === 'research_group_signature').data.value
   const cached = fixture({ prior: signature })
   await cached.run()
   assert.equal(cached.requests.length, 0)

@@ -1350,7 +1350,8 @@ reshapes the angle when they start writing. (`lib/storyGroupMerge.ts`, called fr
   still takes the first 8), older source notes are kept, and each pitch's own title is kept in
   `previous_titles` ("Angles suggested so far", max 20). Same topic as only a dismissed one → dropped.
 - **A refresh opens at most `MAX_NEW_TOPICS_PER_REFRESH` (1) new topic**, highest score first. Other
-  unmatched pitches are dropped; their sources stay `available` for later refreshes. Ingest runs three times a
+  unmatched pitches are held back: their sources stay `available`, and the refresh does not save
+  `research_group_signature`, so the next refresh reconsiders them instead of treating the pool as done. Ingest runs three times a
   workday, so new evidence lands on existing topics rather than adding cards.
 - `consolidateStoryGroups` runs at the start of every refresh and from the **Group into broad topics** button
   (`/api/research/process` `{stage:'regroup'}`, 200 s per call, the button repeats until `remaining` is 0).

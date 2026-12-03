@@ -478,6 +478,8 @@ export async function refreshStoryGroups(service: ResearchService) {
   const ordered = [...groups].sort((a, b) => (b.pitch?.score ?? 0) - (a.pitch?.score ?? 0))
   const vectors = ordered.length ? await embedTexts(ordered.map(subjectText)) : []
   let newTopics = 0
+  // A pitch held back by the cap must be reconsidered, so its batch is not marked done.
+  let heldBack = false
   for (const [index, group] of ordered.entries()) {
     const embedding = vectors[index]
     const now = new Date().toISOString()
@@ -508,7 +510,7 @@ export async function refreshStoryGroups(service: ResearchService) {
       continue
     }
     const shortlist = subjectShortlist(embedding, pool)
-    if (!shortlist.length && newTopics >= MAX_NEW_TOPICS_PER_REFRESH) continue
+    if (!shortlist.length && newTopics >= MAX_NEW_TOPICS_PER_REFRESH) { heldBack = true; continue }
     const judged = await judgeTopic(group, shortlist)
     const match = resolveSubjectMatch(shortlist, judged.ids)
     if (match.action === 'skip') continue
@@ -520,7 +522,7 @@ export async function refreshStoryGroups(service: ResearchService) {
       Object.assign(match.into, update, { embedding: mergedEmbedding })
       continue
     }
-    if (newTopics >= MAX_NEW_TOPICS_PER_REFRESH) continue
+    if (newTopics >= MAX_NEW_TOPICS_PER_REFRESH) { heldBack = true; continue }
     const title = judged.title || group.title
     const topic = { ...group, title, previous_titles: angleTitles(title, [group.title]) }
     const topicEmbedding = title === group.title ? embedding : await embedText(subjectText(topic))
@@ -536,6 +538,8 @@ export async function refreshStoryGroups(service: ResearchService) {
       })
     }
   }
+  // Held-back pitches mean the pool is not fully processed; the next refresh runs again.
+  if (heldBack) return
   checked(
     await service
       .from('settings')
