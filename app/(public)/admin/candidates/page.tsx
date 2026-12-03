@@ -1,7 +1,6 @@
 'use client'
-import { AdminOperations } from '@/components/AdminOperations'
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,11 +9,25 @@ import { filterCandidates, matchesAllTerms, publisherName, searchTerms } from '@
 import { ResearchProcessButton } from '@/components/ResearchProcessButton'
 import { pitchEditorialDirection } from '@/lib/compositionBrief'
 import { TopicsPanel } from './TopicsPanel'
+import { CANDIDATE_TABS, type CandidateTab } from '@/lib/adminNav'
 
 type SuggestionSource = Pick<SourceCandidate, 'id' | 'title' | 'source_url' | 'source_name' | 'status'>
 type Event = { id: string; headline: string; stage: string; review_required: boolean }
+// Each tab is its own entry in the Articles creation menu (lib/adminNav.ts), addressed by ?tab=.
+const TAB_TITLES: Record<CandidateTab, string> = {
+  candidates: 'Evidence pool',
+  topics: 'My topics',
+  groups: 'Suggested articles',
+  compositions: 'In progress',
+  events: 'Duplicate events',
+}
 export default function CandidatesPage() {
+  return <Suspense fallback={null}><CandidatesView /></Suspense>
+}
+function CandidatesView() {
   const router = useRouter()
+  const requestedTab = useSearchParams().get('tab')
+  const tab: CandidateTab = CANDIDATE_TABS.find(t => t === requestedTab) ?? 'candidates'
   const [data, setData] = useState<{
     candidates: SourceCandidate[]
     groups: StoryGroup[]
@@ -23,8 +36,7 @@ export default function CandidatesPage() {
     events: Event[]
     compositions: Composition[]
   }>({ candidates: [], groups: [], events: [], compositions: [] })
-  const [tab, setTab] = useState('candidates'),
-    [query, setQuery] = useState(''),
+  const [query, setQuery] = useState(''),
     [status, setStatus] = useState('available'),
     [publisher, setPublisher] = useState(''),
     [dateFrom, setDateFrom] = useState(''),
@@ -35,18 +47,10 @@ export default function CandidatesPage() {
     [busy, setBusy] = useState(false)
   const [mergeFrom, setMergeFrom] = useState(''),
     [mergeInto, setMergeInto] = useState('')
-  const [readyTopics, setReadyTopics] = useState(0)
   const [suggestionQuery, setSuggestionQuery] = useState(''),
     [checkedSuggestions, setCheckedSuggestions] = useState<string[]>([]),
     [confirmDismiss, setConfirmDismiss] = useState(false),
     [regroupStatus, setRegroupStatus] = useState('')
-  // The topic-ready email links to ?tab=topics. Read it after mount rather than with
-  // useSearchParams, which would need a Suspense boundary around this client page.
-  useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get('tab')
-    if (requested && ['candidates', 'topics', 'groups', 'compositions', 'events'].includes(requested)) setTab(requested)
-    fetch('/api/topics?summary=1').then(r => r.ok ? r.json() : null).then(d => d && setReadyTopics(d.ready)).catch(() => {})
-  }, [])
   const load = useCallback(async () => {
     const r = await fetch('/api/candidates')
     const d = await r.json()
@@ -152,28 +156,11 @@ export default function CandidatesPage() {
   }
   return (
     <div className="w-full space-y-5">
-      <h1 className="text-2xl font-bold">Articles creation</h1>
-      <p className="text-sm" style={{ color: 'var(--muted)' }}>
+      <h1 className="text-2xl font-bold">{TAB_TITLES[tab]}</h1>
+      {tab === 'candidates' && <p className="text-sm" style={{ color: 'var(--muted)' }}>
         Keep useful evidence here until it fits an article. Related sources can contribute to suggested
         articles, including several reports about the same event. Choose 1–8 sources when you are ready.
-      </p>
-      <div className="flex gap-2 flex-wrap">
-        {[
-          ['candidates', 'Candidates'],
-          ['topics', readyTopics ? `My topics · ${readyTopics} ready` : 'My topics'],
-          ['groups', 'Suggested articles'],
-          ['compositions', 'Compositions'],
-          ['events', 'Event review']
-        ].map(([key, label]) => (
-          <Button
-            key={key}
-            variant={tab === key ? 'primary' : 'secondary'}
-            onClick={() => setTab(key)}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
+      </p>}
       {error && (
         <p role="alert" className="text-red-600 text-sm">
           {error}
@@ -379,7 +366,7 @@ export default function CandidatesPage() {
           </div>
         </>
       )}
-      {tab === 'topics' && <TopicsPanel onReadyCount={setReadyTopics} />}
+      {tab === 'topics' && <TopicsPanel />}
       {tab === 'groups' && (
         <>
           <div className="flex flex-wrap items-start gap-3">
@@ -603,7 +590,6 @@ export default function CandidatesPage() {
           ))}
         </>
       )}
-      <details className="admin-maintenance"><summary>Article maintenance</summary><AdminOperations area="articles" /></details>
     </div>
   )
 }

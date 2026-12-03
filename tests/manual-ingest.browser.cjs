@@ -135,7 +135,7 @@ const ids = [1, 2, 3].map(n => `70000000-0000-4000-8000-${String(n).padStart(12,
     assert.ok(calls.every(c => c.path === '/api/research/process'))
 
     reset()
-    await page.getByRole('button', { name: 'Suggested articles', exact: true }).click()
+    await page.getByRole('link', { name: 'Suggested articles', exact: true }).click()
     await page.getByRole('button', { name: 'Refresh suggestions', exact: true }).click()
     await page.getByText(complete).waitFor()
     assert.deepEqual(calls.map(c => c.body), [{}, {}, { stage: 'groups' }])

@@ -1,8 +1,8 @@
 'use client'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
-import { useEffect, useState } from 'react'
-import { ADMIN_LINKS, ARTICLE_LINKS, OTHER_ARTICLE_LINKS, activeAdminLink } from '@/lib/adminNav'
+import { usePathname, useSearchParams } from 'next/navigation'
+import { Suspense, useEffect, useState } from 'react'
+import { ADMIN_LINKS, ARTICLE_STAGES, activeAdminLink, activeArticleLink, candidateTabHref } from '@/lib/adminNav'
 export function AdminAreaNav() {
   const pathname = usePathname()
   const area = activeAdminLink(pathname)
@@ -22,16 +22,29 @@ export function AdminAreaNav() {
           <span className="admin-badge" title={`${readyTopics} topic${readyTopics === 1 ? '' : 's'} ready to write`}>{readyTopics}</span>}
       </Link>
     )}</nav>
-    {area.href === '/admin/candidates' && <div className="admin-workflow">
-      <p>Feed generation → Sources → Candidates &amp; suggested articles → Review → Publish</p>
-      <nav aria-label="Article workflow">{ARTICLE_LINKS.map(link => <Link key={link.href} href={link.href}
-        aria-current={pathname === link.href || pathname.startsWith(`${link.href}/`) ? 'page' : undefined}>{link.label}</Link>)}
-        <details open={OTHER_ARTICLE_LINKS.some(link => pathname === link.href) || undefined}><summary>Other options</summary>
-          {OTHER_ARTICLE_LINKS.map(link => <Link key={link.href} href={link.href}>{link.label}</Link>)}
-        </details>
-      </nav>
-    </div>}
+    {area.href === '/admin/candidates' && <Suspense fallback={<ArticleMenu pathname={pathname} tab={null} readyTopics={readyTopics} />}>
+      <ArticleMenuWithTab pathname={pathname} readyTopics={readyTopics} />
+    </Suspense>}
     {area.href === '/admin/weekly' && <nav className="admin-subnav" aria-label="Newsletter pages"><Link href="/admin/weekly">Current edition</Link><Link href="/admin/digest-history">Sent editions</Link></nav>}
     {area.href === '/admin/monthly' && <nav className="admin-subnav" aria-label="Monthly briefing pages"><Link href="/admin/monthly">Create &amp; review</Link><Link href="/admin/reports">Briefings &amp; report images</Link><Link href="/reports/">Published briefings ↗</Link></nav>}
   </>
+}
+
+function ArticleMenuWithTab({ pathname, readyTopics }: { pathname: string; readyTopics: number }) {
+  return <ArticleMenu pathname={pathname} tab={useSearchParams().get('tab')} readyTopics={readyTopics} />
+}
+
+/** The Articles creation menu: one row per workflow stage, in the order the work happens. */
+function ArticleMenu({ pathname, tab, readyTopics }: { pathname: string; tab: string | null; readyTopics: number }) {
+  const active = activeArticleLink(pathname, tab)
+  return <nav className="admin-workflow" aria-label="Article workflow">
+    {ARTICLE_STAGES.map((stage, i) => <div key={stage.label} className="admin-workflow__stage">
+      <span className="admin-workflow__label"><span aria-hidden="true">{i + 1}</span>{stage.label}</span>
+      <div className="admin-workflow__links">{stage.links.map(link =>
+        <Link key={link.href} href={link.href} title={link.description} aria-current={active === link.href ? 'page' : undefined}>{link.label}
+          {link.href === candidateTabHref('topics') && readyTopics > 0 &&
+            <span className="admin-badge" title={`${readyTopics} topic${readyTopics === 1 ? '' : 's'} ready to write`}>{readyTopics}</span>}
+        </Link>)}</div>
+    </div>)}
+  </nav>
 }
