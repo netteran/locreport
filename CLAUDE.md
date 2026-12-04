@@ -1031,7 +1031,12 @@ worked example) rather than reading the session on the server.
 ### ISR Revalidation
 - Article detail pages (`/briefs|analysis|reports/[slug]`): `revalidate = 604800` (7 days)
 - Homepage, `/briefs/`, `/analysis/`, `/reports/`, `/fact-flow`: `revalidate = 21600` (6h; on-demand on publish)
-- `/page/[num]`, `/directory`, `/directory/[slug]`: `revalidate = 86400` (24h)
+- `/page/[num]`: `revalidate = 86400` (24h)
+- `/directory`, `/directory/[slug]`: `revalidate = 604800` (7 days; directory edits revalidate on demand, so the
+  window only bounds the profiles' "in the news" lists)
+- `/locstock` (7 days) and `/llm-pricing` (1 day): static, revalidated on demand by `/api/market-quotes` and
+  `/api/llm-pricing` POST. They were `force-dynamic` until 2026-12-04, and `/locstock` (~2 MB: two years of
+  daily closes per ticker) rebuilt on every visit
 - `/sitemap.xml`: `revalidate = 21600` (6h)
 
 **ISR write budget (Hobby plan: 200K writes/month; hit 203K in Nov 2026).** Every regeneration of a
@@ -1053,6 +1058,19 @@ daily and listings hourly. Rules that keep it down:
   function invocation, so longer windows and fewer on-publish invalidations cut CPU as well as writes. The
   CPU problem came from pages turning *dynamic* (`cookies()` via `createClient()`); never fix ISR writes by
   making a public page dynamic (`force-dynamic`, `no-store`) — that trades this limit for that one.
+- **Middleware is billed Active CPU on every request it matches, cache hits included.** Its matcher
+  (`middleware.ts`) lists only the legacy/renamed paths that need a lookup or computed redirect. The
+  trailing-slash canonical for `/briefs/*`, `/analysis/*` and `/page/N` lives in `vercel.json` redirects:
+  Next.js makes a custom route's trailing slash optional, so the same rule in `next.config.ts` loops. Don't
+  widen the matcher back to every page.
+- **Keep cached output deterministic.** A regeneration whose output is unchanged costs no ISR write; any
+  `Date.now()` in it ("2h ago") makes every regeneration a write. Relative times render in the browser via
+  `components/RelativeTime.tsx`.
+- **Fact Flow revalidates once per batch** (`processPendingCandidates`), not once per processed candidate.
+- **Each production deploy starts with an empty ISR cache** (Vercel keeps one cache per deployment), and
+  article pages have no `generateStaticParams`, so crawlers rebuild every page they revisit after each deploy.
+  ~90 production deploys in Nov 2026 made this a large share of both budgets. Batching merges to `main` is the
+  cheapest lever.
 
 These only take effect while the page avoids Dynamic APIs — see the client-selection note above. `/articles`
 and `/search` read `searchParams` and so are dynamic by nature no matter which client they use; the

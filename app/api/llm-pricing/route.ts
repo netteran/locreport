@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
+import { revalidatePath } from 'next/cache'
 import { LLM_MODELS } from '@/lib/data/llm-pricing'
 
 export const maxDuration = 30
@@ -96,6 +97,15 @@ export async function POST(req: NextRequest) {
       console.error(`[llm-pricing] failed ${model.id}:`, msg)
       details[model.id] = { error: msg }
       failed++
+    }
+  }
+
+  // The public page is cached (ISR) and only changes when this route runs.
+  if (updated > 0) {
+    try {
+      revalidatePath('/llm-pricing')
+    } catch (err) {
+      console.error('[llm-pricing] could not revalidate /llm-pricing:', err)
     }
   }
 

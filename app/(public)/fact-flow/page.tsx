@@ -5,6 +5,7 @@ import { articleHref } from '@/lib/contentTaxonomy'
 import Link from 'next/link'
 import type { Metadata } from 'next'
 import { ShareButton } from '@/components/ShareButton'
+import { RelativeTime } from '@/components/RelativeTime'
 import './fact-flow.css'
 
 // Publishes revalidate this on demand; the window is only a safety net.
@@ -36,24 +37,17 @@ export function generateMetadata(): Metadata {
   }
 }
 
-function timeAgo(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime()
-  const m = Math.floor(diff / 60000)
-  if (m < 1) return 'just now'
-  if (m < 60) return `${m}m ago`
-  const h = Math.floor(m / 60)
-  if (h < 24) return `${h}h ago`
-  const d = Math.floor(h / 24)
-  return `${d}d ago`
-}
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' }) + ' UTC'
 }
 
-/** Day groups already carry the date, so an entry shows its clock time; only the last day reads as "2h ago". */
-function entryTime(iso: string): string {
-  if (Date.now() - new Date(iso).getTime() < 24 * 3600_000) return timeAgo(iso)
+/**
+ * Day groups already carry the date, so an entry shows its UTC clock time; only
+ * the last 24 hours read as "2h ago", which <RelativeTime> fills in the browser
+ * so the cached page stays deterministic (see components/RelativeTime.tsx).
+ */
+function clockTime(iso: string): string {
   return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })
 }
 
@@ -141,7 +135,7 @@ export default async function FactFlowPage() {
                 return (
                   <article key={fact.id} id={fact.id} className="ff-entry">
                     <time className="ff-time" dateTime={fact.published_at} title={formatDate(fact.published_at)}>
-                      {entryTime(fact.published_at)}
+                      <RelativeTime iso={fact.published_at} fallback={clockTime(fact.published_at)} withinMs={24 * 3600_000} />
                     </time>
                     <div className="ff-body">
                       {main

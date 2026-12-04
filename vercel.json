@@ -3,6 +3,9 @@
   "outputDirectory": ".next",
   "framework": "nextjs",
   "redirects": [
+    { "source": "/:type(briefs|analysis)", "destination": "/:type/", "permanent": true },
+    { "source": "/:type(briefs|analysis)/:slug", "destination": "/:type/:slug/", "permanent": true },
+    { "source": "/page/:num([2-9]|[1-9]\\d+)", "destination": "/page/:num/", "permanent": true },
     { "source": "/admin/scraped-sources", "destination": "/admin/scraped-feeds", "permanent": true },
     { "source": "/intelligence/signals", "destination": "/intelligence", "permanent": true },
     { "source": "/intelligence/signals/:id", "destination": "/intelligence", "permanent": true },

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
+import { revalidatePath } from 'next/cache'
+import { LOCSTOCK_COMPANIES } from '@/lib/data/locstock'
 import YahooFinanceClass from 'yahoo-finance2'
 const yahooFinance = new YahooFinanceClass()
 
@@ -94,6 +96,19 @@ export async function POST(req: NextRequest) {
       failed++
     }
   }))
+
+  // These cached pages show market_quotes and only change when this route runs:
+  // /locstock, and the market card on each listed company's directory profile.
+  if (updated > 0) {
+    const paths = ['/locstock', ...new Set(LOCSTOCK_COMPANIES.flatMap(c => ('dir' in c && c.dir ? [`/directory/${c.dir}`] : [])))]
+    for (const path of paths) {
+      try {
+        revalidatePath(path)
+      } catch (err) {
+        console.error(`[market-quotes] could not revalidate ${path}:`, err)
+      }
+    }
+  }
 
   return NextResponse.json({ updated, failed, total: TICKERS.length, details })
 }

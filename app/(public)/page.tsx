@@ -9,6 +9,7 @@ import { articleHref } from '@/lib/contentTaxonomy'
 import { monthlyReportTitle, monthlyReportSubtitle, type BriefingCoverage } from '@/lib/briefingDisplay'
 import { withOptionalBriefingCoverage } from '@/lib/briefingCoverage'
 import { DigestPopupTrigger } from '@/components/DigestPopupTrigger'
+import { RelativeTime } from '@/components/RelativeTime'
 
 const TOOLS = [
   { href: '/locstock', name: 'LocStock' },
@@ -16,14 +17,10 @@ const TOOLS = [
   { href: '/llm-pricing', name: 'AI Cost Simulator' },
 ]
 
-function timeAgo(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime()
-  const m = Math.floor(diff / 60000)
-  if (m < 1) return 'just now'
-  if (m < 60) return `${m}m ago`
-  const h = Math.floor(m / 60)
-  if (h < 24) return `${h}h ago`
-  return `${Math.floor(h / 24)}d ago`
+// Server-rendered fallback for <RelativeTime>: deterministic, so an unchanged
+// homepage regenerates without an ISR write.
+function shortDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
 type HomeBriefing = Pick<Article, 'id' | 'title' | 'slug' | 'excerpt' | 'published_at' | 'content_type' | 'content_slug' | 'article_type'> & BriefingCoverage
@@ -72,7 +69,7 @@ export default async function HomePage() {
                   return (
                     <li key={fact.id}>
                       <p className="editorial-home__fact-meta">
-                        <time dateTime={timestamp}>{timeAgo(timestamp)}</time>
+                        <time dateTime={timestamp}><RelativeTime iso={timestamp} fallback={shortDate(timestamp)} /></time>
                         {fact.source_name && <> · {fact.source_name}</>}
                       </p>
                       <p>{main ? <Link href={main}>{fact.content}</Link> : fact.content}</p>
