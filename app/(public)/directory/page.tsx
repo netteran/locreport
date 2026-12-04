@@ -3,8 +3,10 @@ import { fetchDirectoryEntries } from '@/lib/directory'
 import { createPublicClient } from '@/lib/supabase/server'
 import { DirectoryClient } from './DirectoryClient'
 
-// Directory edits revalidate on demand; a day bounds the "in the news" lists.
-export const revalidate = 86400
+// Only directory rows feed this page, and every directory edit revalidates it on
+// demand (lib/revalidate.ts), so the window is a safety net. The page is ~400 KB,
+// so each needless daily rebuild cost ~50 ISR write units.
+export const revalidate = 604800
 
 export const metadata: Metadata = {
   title: 'Language Technology Directory',

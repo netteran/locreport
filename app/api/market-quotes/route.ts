@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
+import { revalidatePath } from 'next/cache'
 import YahooFinanceClass from 'yahoo-finance2'
 const yahooFinance = new YahooFinanceClass()
 
@@ -94,6 +95,15 @@ export async function POST(req: NextRequest) {
       failed++
     }
   }))
+
+  // The public page is cached (ISR) and only changes when this route runs.
+  if (updated > 0) {
+    try {
+      revalidatePath('/locstock')
+    } catch (err) {
+      console.error('[market-quotes] could not revalidate /locstock:', err)
+    }
+  }
 
   return NextResponse.json({ updated, failed, total: TICKERS.length, details })
 }

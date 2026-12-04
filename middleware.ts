@@ -83,6 +83,28 @@ export async function middleware(request: NextRequest) {
   return NextResponse.next()
 }
 
+// Middleware runs on Fluid compute and is billed Active CPU on every request it
+// matches, CDN cache hits included. It used to match every page, so each cached
+// article view still paid for a function call. It now runs only on the legacy and
+// renamed paths that need a lookup or a computed redirect. The trailing-slash
+// canonical for /briefs/*, /analysis/* and /page/N lives in vercel.json
+// redirects, which Vercel's router applies without invoking anything. They have
+// to be there, not in next.config.ts: Next.js makes a custom route's trailing
+// slash optional, so `/briefs/x` → `/briefs/x/` would loop, while vercel.json
+// sources match strictly (that is why it lists `/support` and `/support/`
+// separately). /reports/* stays here because it maps old monthly-report slugs
+// first. Matchers also accept the path with a trailing slash.
 export const config = {
-  matcher: ['/((?!api(?:/|$)|_next/|.*\\.(?:xml|ico|png|jpg|webp|avif|svg|txt|css|js)$).*)'],
+  matcher: [
+    '/articles/:path*',
+    '/all-articles',
+    '/research',
+    '/language-science/:path*',
+    '/translation/:path*',
+    '/topics/:path*',
+    '/page/1',
+    '/monthly-reports',
+    '/reports/:path*',
+    '/:year(\\d{4})/:path*',
+  ],
 }

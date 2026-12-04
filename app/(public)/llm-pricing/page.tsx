@@ -4,8 +4,10 @@ import { LLM_MODELS, LLM_PRICE_HISTORY, type LLMModel, type ModelPriceHistory } 
 import { PricingClient } from './PricingClient'
 import { PricingHistoryChart } from './PricingHistoryChart'
 
-export const dynamic = 'force-dynamic'
-export const revalidate = 3600
+// Static, not force-dynamic: prices only change when /api/llm-pricing runs, which
+// revalidates this path on demand. The day is a safety net. See "ISR write budget"
+// in CLAUDE.md.
+export const revalidate = 86400
 
 export const metadata: Metadata = {
   title: 'AI Translation Cost Simulator',

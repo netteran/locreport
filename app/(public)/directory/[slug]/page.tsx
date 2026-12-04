@@ -10,8 +10,10 @@ import { locstockByDirectorySlug } from '@/lib/data/locstock'
 import { getCompanyArticles, type CompanyArticle } from '@/lib/companyArticles'
 import { articleHref } from '@/lib/contentTaxonomy'
 
-// Directory edits revalidate on demand; a day bounds the "in the news" lists.
-export const revalidate = 86400
+// Directory edits revalidate on demand; the week bounds the "in the news" lists.
+// A day meant all ~146 profiles rebuilt (and were billed as ISR writes) daily
+// as crawlers came by — see "ISR write budget" in CLAUDE.md.
+export const revalidate = 604800
 
 const CAT_DISPLAY = CATEGORY_SHORT
 
