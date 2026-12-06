@@ -38,6 +38,20 @@ jobs:
       # Set by the /admin Ingest buttons through /api/ingest/github. Passed as an
       # env var (never interpolated into scripts) and validated before use.
       SOURCES: ${{ inputs.sources }}
+      # The jobs below run their route's own code on this runner when these
+      # secrets are set (scripts/run-route.ts), so ingest, Fact Flow and podcast
+      # work cost Vercel nothing but the final cache refresh. Without them every
+      # step falls back to calling https://locreport.com as it used to.
+      RUN_ON_RUNNER: ${{ (secrets.SUPABASE_SERVICE_ROLE_KEY != '' && secrets.NEXT_PUBLIC_SUPABASE_URL != '' && secrets.OPENAI_API_KEY != '') && '1' || '' }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+      DIGEST_FROM_EMAIL: ${{ secrets.DIGEST_FROM_EMAIL }}
+      NEXT_TELEMETRY_DISABLED: 1
     steps:
       - name: Check DST offset
         id: dst
@@ -78,6 +92,16 @@ jobs:
             echo "Skipping: this entry covers $LOCAL_TIME Warsaw at $EXPECTED_OFFSET, but the current offset is $CURRENT_OFFSET."
             echo "proceed=false" >> "$GITHUB_OUTPUT"
           fi
+      - uses: actions/checkout@v4
+        if: steps.dst.outputs.proceed == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.dst.outputs.proceed == 'true' && env.RUN_ON_RUNNER == '1'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies (jobs run on this runner)
+        if: steps.dst.outputs.proceed == 'true' && env.RUN_ON_RUNNER == '1'
+        run: npm ci --no-audit --no-fund
       # Regenerate the scraped feeds first, so /api/feeds/<name> serves fresh XML
       # by the time ingest reads it moments later. The route reports per-source
       # failures in its JSON body. Mark partial failures red while the explicit
@@ -85,19 +109,7 @@ jobs:
       - name: Refresh generated feeds
         if: steps.dst.outputs.proceed == 'true' && env.SOURCES == ''
         run: |
-          : "${VERCEL_AUTOMATION_SECRET:?Add the VERCEL_AUTOMATION_SECRET repository secret}"
-          if RESPONSE="$(curl --silent --show-error --fail-with-body --max-time 300 -X POST https://locreport.com/api/scraped-sources/run \
-            -H "Authorization: Bearer $CRON_SECRET" \
-            -H "x-automation-secret: $VERCEL_AUTOMATION_SECRET" \
-            -H "Content-Type: application/json")"; then
-            if ! printf '%s' "$RESPONSE" | jq -e -s 'length == 1 and (.[0] | type == "object")' >/dev/null 2>&1; then
-              echo "::error::Expected a JSON object; check Vercel Firewall for a security challenge."
-              exit 1
-            fi
-          else
-            echo "::error::Automation request failed; check the HTTP status above and the Vercel Firewall exception."
-            exit 1
-          fi
+          RESPONSE="$(scripts/automation-call.sh "/api/scraped-sources/run")" || exit 1
           echo "$RESPONSE"
 
           FAILED="$(printf '%s' "$RESPONSE" | jq -r '.failed // 0')"
@@ -126,21 +138,9 @@ jobs:
       - name: Run ingest
         if: ${{ !cancelled() && steps.dst.outputs.proceed == 'true' }}
         run: |
-          : "${VERCEL_AUTOMATION_SECRET:?Add the VERCEL_AUTOMATION_SECRET repository secret}"
-          URL="https://locreport.com/api/ingest"
-          if [ -n "${SOURCES:-}" ]; then URL="$URL?sources=$SOURCES"; fi
-          if RESPONSE="$(curl --silent --show-error --fail-with-body --max-time 300 -X POST "$URL" \
-            -H "Authorization: Bearer $CRON_SECRET" \
-            -H "x-automation-secret: $VERCEL_AUTOMATION_SECRET" \
-            -H "Content-Type: application/json")"; then
-            if ! printf '%s' "$RESPONSE" | jq -e -s 'length == 1 and (.[0] | type == "object")' >/dev/null 2>&1; then
-              echo "::error::Expected a JSON object; check Vercel Firewall for a security challenge."
-              exit 1
-            fi
-          else
-            echo "::error::Automation request failed; check the HTTP status above and the Vercel Firewall exception."
-            exit 1
-          fi
+          TARGET="/api/ingest"
+          if [ -n "${SOURCES:-}" ]; then TARGET="$TARGET?sources=$SOURCES"; fi
+          RESPONSE="$(scripts/automation-call.sh "$TARGET")" || exit 1
           echo "$RESPONSE"
           ERROR_COUNT="$(printf '%s' "$RESPONSE" | jq '(.errors // []) | length')"
           if [ "$ERROR_COUNT" -gt 0 ]; then
@@ -160,19 +160,7 @@ jobs:
         continue-on-error: true
         run: |
           for i in 1 2 3 4 5 6; do
-            : "${VERCEL_AUTOMATION_SECRET:?Add the VERCEL_AUTOMATION_SECRET repository secret}"
-            if RESPONSE="$(curl --silent --show-error --fail-with-body --max-time 300 -X POST https://locreport.com/api/podcasts/auto \
-              -H "Authorization: Bearer $CRON_SECRET" \
-              -H "x-automation-secret: $VERCEL_AUTOMATION_SECRET" \
-              -H "Content-Type: application/json")"; then
-              if ! printf '%s' "$RESPONSE" | jq -e -s 'length == 1 and (.[0] | type == "object")' >/dev/null 2>&1; then
-                echo "::error::Expected a JSON object; check Vercel Firewall for a security challenge."
-                exit 1
-              fi
-            else
-              echo "::error::Automation request failed; check the HTTP status above and the Vercel Firewall exception."
-              exit 1
-            fi
+            RESPONSE="$(scripts/automation-call.sh "/api/podcasts/auto")" || exit 1
             echo "$RESPONSE"
             case "$(printf '%s' "$RESPONSE" | jq -r '.action // ""')" in
               idle) break ;;
@@ -186,19 +174,7 @@ jobs:
           BODY='{}'
           if [ -n "${SOURCES:-}" ]; then BODY="$(jq -cn --arg s "$SOURCES" '{source_ids: ($s | split(","))}')"; fi
           for i in $(seq 1 12); do
-            : "${VERCEL_AUTOMATION_SECRET:?Add the VERCEL_AUTOMATION_SECRET repository secret}"
-            if RESPONSE="$(curl --silent --show-error --fail-with-body --max-time 300 -X POST https://locreport.com/api/research/process \
-              -H "Authorization: Bearer $CRON_SECRET" \
-              -H "x-automation-secret: $VERCEL_AUTOMATION_SECRET" \
-              -H "Content-Type: application/json" -d "$BODY")"; then
-              if ! printf '%s' "$RESPONSE" | jq -e -s 'length == 1 and (.[0] | type == "object")' >/dev/null 2>&1; then
-                echo "::error::Expected a JSON object; check Vercel Firewall for a security challenge."
-                exit 1
-              fi
-            else
-              echo "::error::Automation request failed; check the HTTP status above and the Vercel Firewall exception."
-              exit 1
-            fi
+            RESPONSE="$(scripts/automation-call.sh "/api/research/process" "$BODY")" || exit 1
             echo "$RESPONSE"
             if command -v jq >/dev/null 2>&1; then
               COUNT="$(printf '%s' "$RESPONSE" | jq '.errors | length')"
@@ -211,19 +187,7 @@ jobs:
         continue-on-error: true
         run: |
           for i in 1 2 3 4; do
-            : "${VERCEL_AUTOMATION_SECRET:?Add the VERCEL_AUTOMATION_SECRET repository secret}"
-            if RESPONSE="$(curl --silent --show-error --fail-with-body --max-time 300 -X POST https://locreport.com/api/research/process \
-              -H "Authorization: Bearer $CRON_SECRET" \
-              -H "x-automation-secret: $VERCEL_AUTOMATION_SECRET" \
-              -H "Content-Type: application/json" -d '{"stage":"topics"}')"; then
-              if ! printf '%s' "$RESPONSE" | jq -e -s 'length == 1 and (.[0] | type == "object")' >/dev/null 2>&1; then
-                echo "::error::Expected a JSON object; check Vercel Firewall for a security challenge."
-                exit 1
-              fi
-            else
-              echo "::error::Automation request failed; check the HTTP status above and the Vercel Firewall exception."
-              exit 1
-            fi
+            RESPONSE="$(scripts/automation-call.sh "/api/research/process" '{"stage":"topics"}')" || exit 1
             echo "$RESPONSE"
             COUNT="$(printf '%s' "$RESPONSE" | jq '.errors | length')"
             if [ "$COUNT" -gt 0 ]; then echo "::warning::$COUNT topics could not be matched this run"; fi
@@ -232,17 +196,5 @@ jobs:
       - name: Refresh suggested articles (never generate or publish articles)
         if: ${{ !cancelled() && steps.dst.outputs.proceed == 'true' }}
         run: |
-          : "${VERCEL_AUTOMATION_SECRET:?Add the VERCEL_AUTOMATION_SECRET repository secret}"
-          if RESPONSE="$(curl --silent --show-error --fail-with-body --max-time 300 -X POST https://locreport.com/api/research/process \
-            -H "Authorization: Bearer $CRON_SECRET" \
-            -H "x-automation-secret: $VERCEL_AUTOMATION_SECRET" \
-            -H "Content-Type: application/json" -d '{"stage":"groups"}')"; then
-            if ! printf '%s' "$RESPONSE" | jq -e -s 'length == 1 and (.[0] | type == "object")' >/dev/null 2>&1; then
-              echo "::error::Expected a JSON object; check Vercel Firewall for a security challenge."
-              exit 1
-            fi
-          else
-            echo "::error::Automation request failed; check the HTTP status above and the Vercel Firewall exception."
-            exit 1
-          fi
+          RESPONSE="$(scripts/automation-call.sh "/api/research/process" '{"stage":"groups"}')" || exit 1
           echo "$RESPONSE"

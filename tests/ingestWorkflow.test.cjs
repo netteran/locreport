@@ -39,7 +39,7 @@ test('deferred work warns without treating ordinary extraction limits as failure
 test('hosting security HTML still fails before the JSON response is trusted', () => {
   const result = execute('Run ingest', '<html>Security checkpoint</html>')
   assert.equal(result.status, 1)
-  assert.match(result.stdout, /Expected a JSON object/)
+  assert.match(result.stdout + result.stderr, /Expected a JSON object/)
 })
 test('downstream stages continue despite feed and collection failures', () => {
   for (const name of ['Run ingest', 'Match events and publish trusted Fact Flow items', 'Refresh suggested articles (never generate or publish articles)']) {
@@ -71,4 +71,21 @@ test('a scoped manual run skips the all-source feed refresh and podcast steps', 
   assert.match(step('Refresh generated feeds'), /env\.SOURCES == ''/)
   assert.match(step('Podcasts (auto)'), /if: \$\{\{ !cancelled\(\) && steps\.dst\.outputs\.proceed == 'true' && env\.SOURCES == '' \}\}/)
   assert.match(step('Check DST offset'), /sources input must be comma-separated source UUIDs/)
+})
+
+test('with the runner secrets set, jobs run their route code on the runner instead of calling Vercel', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ingest-runner-'))
+  try {
+    const log = path.join(dir, 'args.log')
+    const fake = '#!/usr/bin/env node\nrequire("fs").appendFileSync(process.env.ARGS_LOG, JSON.stringify([require("path").basename(process.argv[1]), ...process.argv.slice(2)]) + "\\n")\nprocess.stdout.write(process.env.INGEST_TEST_RESPONSE)\n'
+    fs.writeFileSync(path.join(dir, 'npx'), fake, { mode: 0o755 })
+    fs.writeFileSync(path.join(dir, 'curl'), fake, { mode: 0o755 })
+    const script = step('Match events and publish trusted Fact Flow items').split('        run: |\n')[1].split('\n').filter(line => line.startsWith('          ') || !line.trim()).map(line => line.slice(10)).join('\n')
+    const result = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', script], { encoding: 'utf8', env: { ...process.env,
+      PATH: dir + path.delimiter + process.env.PATH, CRON_SECRET: 'c', RUN_ON_RUNNER: '1', ARGS_LOG: log,
+      INGEST_TEST_RESPONSE: JSON.stringify({ action: 'idle', processed: 0, errors: [] }) } })
+    assert.equal(result.status, 0, result.stderr)
+    const calls = fs.readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line))
+    assert.deepEqual(calls, [['npx', '--no-install', 'tsx', 'scripts/run-route.ts', '/api/research/process', '{}']])
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
