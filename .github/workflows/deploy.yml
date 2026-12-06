@@ -23,12 +23,15 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: write # moves the vercel-deployed tag
+  statuses: read  # reads Vercel's deployment result on the commit
+  checks: read
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     env:
       VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+      GH_TOKEN: ${{ github.token }}
       FORCE: ${{ inputs.force && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
@@ -51,6 +54,27 @@ jobs:
           fi
           curl --silent --show-error --fail --max-time 60 -X POST "$VERCEL_DEPLOY_HOOK"
           echo
-          git tag -f vercel-deployed "$HEAD_SHA"
-          git push --quiet --force origin refs/tags/vercel-deployed
-          echo "Triggered a production deploy of $HEAD_SHA."
+          echo "Triggered a production deploy of $HEAD_SHA; waiting for Vercel's result on the commit."
+
+          # Move the marker only once Vercel reports the deployment ready. If the build
+          # fails or no result arrives, the marker stays put and the next run retries.
+          for i in $(seq 1 50); do
+            sleep 30
+            STATE="$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/status" \
+              --jq '[.statuses[] | select(.context | test("vercel"; "i"))] | first | .state // ""' 2>/dev/null || true)"
+            if [ -z "$STATE" ]; then
+              STATE="$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/check-runs" \
+                --jq '[.check_runs[] | select(.app.slug | test("vercel"; "i"))] | first | if . == null then "" elif .status != "completed" then "pending" else .conclusion end' 2>/dev/null || true)"
+            fi
+            case "$STATE" in
+              success)
+                git tag -f vercel-deployed "$HEAD_SHA"
+                git push --quiet --force origin refs/tags/vercel-deployed
+                echo "Production deploy of $HEAD_SHA is live."
+                exit 0 ;;
+              failure|error|cancelled|timed_out)
+                echo "::error::Vercel reported the deployment of $HEAD_SHA as $STATE; it will be retried on the next run."
+                exit 1 ;;
+            esac
+          done
+          echo "::warning::No deployment result from Vercel after 25 minutes; the next run will deploy again."

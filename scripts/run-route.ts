@@ -71,14 +71,12 @@ async function main() {
   const text = await res.text()
   const flushed = await flushRevalidations()
   if (!flushed) console.error('::warning::Published pages will refresh on their own cache window instead of at once.')
-  process.stdout.write(text + '\n')
-  if (!res.ok) {
-    console.error(`[run-route] ${pathname} answered HTTP ${res.status}`)
-    process.exit(22) // curl --fail-with-body's exit code, so the workflow treats both paths alike
-  }
+  if (!res.ok) console.error(`[run-route] ${pathname} answered HTTP ${res.status}`)
+  // curl --fail-with-body's exit code on an HTTP error, so the workflow treats both paths alike.
+  // Exit only once stdout has flushed: process.exit() can cut a large JSON answer short in a pipe,
+  // and exiting at all (rather than waiting for idle keep-alive sockets) keeps the step quick.
+  const code = res.ok ? 0 : 22
+  process.stdout.write(text + '\n', () => process.exit(code))
 }
 
-main().then(
-  () => process.exit(0),
-  (err) => { console.error(err); process.exit(1) },
-)
+main().catch((err) => { console.error(err); process.exit(1) })
