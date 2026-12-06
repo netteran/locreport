@@ -11,7 +11,7 @@ export default function PrivacyPage() {
     <div className="container" style={{ paddingTop: 'var(--space-8)', paddingBottom: 'var(--space-12)' }}>
       <article className="page-prose">
         <h1>Privacy Policy</h1>
-        <p style={{ color: 'var(--muted)', fontSize: '0.85rem' }}><strong>Effective Date:</strong> June 8, 2026</p>
+        <p style={{ color: 'var(--muted)', fontSize: '0.85rem' }}><strong>Effective Date:</strong> December 6, 2026</p>
 
         <p>LocReport ("we," "us," or "our") operates the website locreport.com. This Privacy Policy explains how we collect, use, and protect your information.</p>
 
