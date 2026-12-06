@@ -1067,8 +1067,11 @@ daily and listings hourly. Rules that keep it down:
 - **Fact Flow revalidates once per batch** (`processPendingCandidates`), not once per processed candidate.
 - **Each production deploy starts with an empty ISR cache** (Vercel keeps one cache per deployment), and
   article pages have no `generateStaticParams`, so crawlers rebuild every page they revisit after each deploy.
-  ~90 production deploys in Nov 2026 made this a large share of both budgets. Batching merges to `main` is the
-  cheapest lever.
+  ~90 production deploys in Nov 2026 made this a large share of both budgets. So since 2026-12-06
+  production deploys **once a night** (see Deploys below), and a commit that changes no site file is never built.
+- **Scheduled jobs run on the GitHub Actions runner, not on Vercel** (2026-12-06; see Scheduled Jobs). Don't move
+  ingest, Fact Flow processing or podcast work back into Vercel functions.
+- `robots.ts` turns away SEO-tool crawlers (Ahrefs, Semrush, MJ12…) that send no readers but trigger regenerations.
 
 These only take effect while the page avoids Dynamic APIs — see the client-selection note above. `/articles`
 and `/search` read `searchParams` and so are dynamic by nature no matter which client they use; the
@@ -1217,6 +1220,34 @@ delays (scheduled runs were starting 10–14 h late in late Nov 2026). Without t
 path still runs. Podcast rows' Ingest button is unchanged.
 
 ---
+
+### Jobs run on the runner (2026-12-06)
+
+The Vercel Hobby account was paused in Dec 2026 for going over Active CPU (4h42m of 4h) and ISR writes. To keep
+long jobs off Vercel, `ingest.yml` runs each step's **route handler itself on the GitHub Actions runner**:
+`scripts/automation-call.sh` → `npx tsx scripts/run-route.ts <path> [body]`, which imports the route module
+(`/api/scraped-sources/run`, `/api/ingest`, `/api/podcasts/auto`, `/api/research/process`) and calls `POST` with a
+CRON_SECRET request. Same code, same JSON, no 300 s limit, and no Vercel CPU or memory. With
+`LOCREPORT_OFFSITE_JOB=1`, `lib/revalidate.ts` collects paths instead of calling `revalidatePath` (there is no
+Next cache on the runner); the runner sends them to `POST /api/revalidate` (CRON_SECRET, concrete paths only)
+after each call, so publishes still appear at once. Route handlers' `console.log` goes to stderr there, because
+the workflow reads the JSON answer from stdout.
+
+This mode switches on when the repository has the secrets `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
+and `OPENAI_API_KEY` (plus `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `GEMINI_API_KEY`, `RESEND_API_KEY`, `ADMIN_EMAIL`,
+`DIGEST_FROM_EMAIL` for the parts that use them). Without them each step falls back to curling locreport.com.
+A new job route must be added to `ROUTES` in `scripts/run-route.ts`. The weekly digest still runs on Vercel.
+
+### Deploys (2026-12-06)
+
+- `vercel.json` sets `git.deploymentEnabled.main = false`: merging to `main` does **not** deploy production.
+  `.github/workflows/deploy.yml` runs nightly at 01:30 UTC, and if site files changed since the
+  `vercel-deployed` tag, POSTs the `VERCEL_DEPLOY_HOOK` secret (a Vercel deploy hook for `main`) and moves the
+  tag. **Run workflow** on it deploys at once; tick *force* to deploy even with no site change. Preview
+  deploys of other branches are unchanged.
+- `ignoreCommand` (`scripts/vercel-ignore-build.sh`) skips any build whose changes since the last deployment are
+  only non-site files (`scripts/site-files.sh`: `.github/`, `tests/`, `docs/`, `supabase/`, `scripts/`, `*.md`).
+  Any doubt builds.
 
 ## Deployment Notes
 
