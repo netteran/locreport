@@ -1,0 +1,56 @@
+name: Deploy
+# Production goes live once a night instead of on every merge (vercel.json turns
+# off Vercel's automatic deploys of main). Every production deploy starts with
+# an empty ISR cache, and crawlers then regenerate every page they revisit —
+# billed as Hobby ISR writes and Active CPU. ~90 deploys in Nov 2026 made that a
+# large share of both budgets; one a night caps it at ~30 a month.
+#
+# Setup: in Vercel → Project → Settings → Git → Deploy Hooks, create a hook for
+# branch `main` and save its URL as the VERCEL_DEPLOY_HOOK repository secret.
+# "Run workflow" here deploys at once (tick "force" to deploy even when nothing
+# site-facing changed).
+on:
+  schedule:
+    - cron: '30 1 * * *' # 02:30 CET / 03:30 CEST
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Deploy even if no site files changed since the last deploy
+        type: boolean
+        default: false
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+permissions:
+  contents: write # moves the vercel-deployed tag
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+      FORCE: ${{ inputs.force && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Deploy if site files changed
+        run: |
+          : "${VERCEL_DEPLOY_HOOK:?Add the VERCEL_DEPLOY_HOOK repository secret (Vercel → Settings → Git → Deploy Hooks)}"
+          git fetch --quiet --force origin 'refs/tags/vercel-deployed:refs/tags/vercel-deployed' 2>/dev/null || true
+          HEAD_SHA="$(git rev-parse HEAD)"
+          if [ -z "$FORCE" ] && git rev-parse --quiet --verify 'vercel-deployed^{commit}' >/dev/null; then
+            CHANGED="$(git diff --name-only vercel-deployed HEAD | bash scripts/site-files.sh)"
+            if [ -z "$CHANGED" ]; then
+              echo "No site files changed since $(git rev-parse --short vercel-deployed); nothing to deploy."
+              exit 0
+            fi
+            echo "Site files changed since the last deploy:"
+            printf '%s\n' "$CHANGED" | head -40 | sed 's/^/  /'
+          fi
+          curl --silent --show-error --fail --max-time 60 -X POST "$VERCEL_DEPLOY_HOOK"
+          echo
+          git tag -f vercel-deployed "$HEAD_SHA"
+          git push --quiet --force origin refs/tags/vercel-deployed
+          echo "Triggered a production deploy of $HEAD_SHA."

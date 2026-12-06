@@ -25,7 +25,7 @@ if ! CHANGED="$(git diff --name-only "$PREV" HEAD 2>/dev/null)"; then
   exit 1
 fi
 
-RUNTIME="$(printf '%s\n' "$CHANGED" | grep -v '^$' | grep -vE '^(\.github/|tests/|docs/|supabase/|scripts/|\.claude/)|\.md$' || true)"
+RUNTIME="$(printf '%s\n' "$CHANGED" | bash "$(dirname "$0")/site-files.sh")"
 if [ -z "$RUNTIME" ]; then
   echo "Only non-site files changed since $PREV; skipping this deployment:"
   printf '%s\n' "$CHANGED" | sed 's/^/  /'
