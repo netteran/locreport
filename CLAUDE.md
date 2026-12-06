@@ -972,16 +972,14 @@ The footer trigger dispatches the `locreport:digest-open` window event, which **
 suppression rule** — the visitor asked for it. That event is the supported way to open the popup from
 anywhere; it needs no shared provider, so Server Components can host a trigger.
 
-### Homepage ad slots
+### No advertising (non-commercial hobby site)
 
-- **No house advertise slot.** The boxed "Your brand here" card and the thin top strip that replaced it
-  (`AdvertiseBanner.tsx`) were both removed on 2026-12-02 at the owner's request. Don't add an advertise
-  banner back without the owner asking.
-- **Infolinks** replaced Google AdSense on 2026-12-01 (owner's call). The Infolinks snippet (two plain
-  `<script>` tags, `infolinks_pid = 3450134`) sits at the end of `<body>` in `app/layout.tsx`, so it loads on
-  every page; Infolinks places its own in-text/display units. All AdSense code is gone: `HomeFeedAd`/`DisplayAd`,
-  the in-grid, archive and in-article slots, `lib/articleAd.ts`, `ADSENSE_CLIENT`, the
-  `google-adsense-account` meta tag and `public/ads.txt`. Don't reintroduce fixed ad slots without the owner asking.
+LocReport is a non-commercial hobby project on Vercel's Hobby plan, which is for personal, non-commercial
+use only. **The site carries no ads, ad scripts, sponsored slots, affiliate links or "advertise with us"
+pages.** History: AdSense was replaced by Infolinks on 2026-12-01, the house "Your brand here" card and
+`AdvertiseBanner.tsx` strip were removed on 2026-12-02, and the Infolinks snippet (plus the privacy page's
+advertising section and its Buy Me a Coffee line, which linked nowhere) was removed on 2026-12-06 at the
+owner's request. Don't add any ad network, ads.txt, sponsorship or donation link without the owner asking.
 
 **TailwindCSS 4:** Configured through PostCSS. Custom CSS vars integrate with Tailwind utility classes.
 

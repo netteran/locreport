@@ -47,9 +47,7 @@ export default function PrivacyPage() {
           <li><strong>OpenAI, Anthropic Claude, Google Gemini</strong> (content and editorial support services)</li>
           <li><strong>Twelve Data</strong> (financial market data)</li>
           <li><strong>Google Analytics</strong> (traffic analysis)</li>
-          <li><strong>Infolinks</strong> (advertising)</li>
           <li><strong>Google Fonts</strong> (typeface delivery)</li>
-          <li><strong>Buy Me a Coffee</strong> (voluntary support)</li>
         </ul>
 
         <p>We encourage you to review the privacy policies of these services.</p>
@@ -58,10 +56,9 @@ export default function PrivacyPage() {
 
         <p>Google Analytics and certain third-party services may place cookies on your device to track usage patterns. You can disable cookies through your browser settings. Doing so will not affect core site functionality.</p>
 
-        <h2>Advertising</h2>
+        <h2>No Advertising</h2>
 
-        <p>LocReport uses Infolinks to help fund the service. As a result of serving ads, Infolinks and its advertising partners may place or read cookies in your browser and use web beacons, IP addresses, or other identifiers to collect information. These providers may collect, use, and share this information to deliver and measure ads and, where permitted by your choices, personalize them.</p>
-        <p>See the <a href="https://www.infolinks.com/privacy-policy/">Infolinks privacy policy</a> for details and your choices.</p>
+        <p>LocReport is a non-commercial hobby project. It shows no ads, carries no sponsored content and runs no advertising trackers.</p>
 
         <h2>Data Retention</h2>
 
