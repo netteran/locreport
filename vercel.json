@@ -2,6 +2,8 @@
   "buildCommand": "npm run build",
   "outputDirectory": ".next",
   "framework": "nextjs",
+  "ignoreCommand": "bash scripts/vercel-ignore-build.sh",
+  "git": { "deploymentEnabled": { "main": false } },
   "redirects": [
     { "source": "/:type(briefs|analysis)", "destination": "/:type/", "permanent": true },
     { "source": "/:type(briefs|analysis)/:slug", "destination": "/:type/:slug/", "permanent": true },

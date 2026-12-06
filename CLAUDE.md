@@ -972,16 +972,14 @@ The footer trigger dispatches the `locreport:digest-open` window event, which **
 suppression rule** — the visitor asked for it. That event is the supported way to open the popup from
 anywhere; it needs no shared provider, so Server Components can host a trigger.
 
-### Homepage ad slots
+### No advertising (non-commercial hobby site)
 
-- **No house advertise slot.** The boxed "Your brand here" card and the thin top strip that replaced it
-  (`AdvertiseBanner.tsx`) were both removed on 2026-12-02 at the owner's request. Don't add an advertise
-  banner back without the owner asking.
-- **Infolinks** replaced Google AdSense on 2026-12-01 (owner's call). The Infolinks snippet (two plain
-  `<script>` tags, `infolinks_pid = 3450134`) sits at the end of `<body>` in `app/layout.tsx`, so it loads on
-  every page; Infolinks places its own in-text/display units. All AdSense code is gone: `HomeFeedAd`/`DisplayAd`,
-  the in-grid, archive and in-article slots, `lib/articleAd.ts`, `ADSENSE_CLIENT`, the
-  `google-adsense-account` meta tag and `public/ads.txt`. Don't reintroduce fixed ad slots without the owner asking.
+LocReport is a non-commercial hobby project on Vercel's Hobby plan, which is for personal, non-commercial
+use only. **The site carries no ads, ad scripts, sponsored slots, affiliate links or "advertise with us"
+pages.** History: AdSense was replaced by Infolinks on 2026-12-01, the house "Your brand here" card and
+`AdvertiseBanner.tsx` strip were removed on 2026-12-02, and the Infolinks snippet (plus the privacy page's
+advertising section and its Buy Me a Coffee line, which linked nowhere) was removed on 2026-12-06 at the
+owner's request. Don't add any ad network, ads.txt, sponsorship or donation link without the owner asking.
 
 **TailwindCSS 4:** Configured through PostCSS. Custom CSS vars integrate with Tailwind utility classes.
 
@@ -1069,8 +1067,11 @@ daily and listings hourly. Rules that keep it down:
 - **Fact Flow revalidates once per batch** (`processPendingCandidates`), not once per processed candidate.
 - **Each production deploy starts with an empty ISR cache** (Vercel keeps one cache per deployment), and
   article pages have no `generateStaticParams`, so crawlers rebuild every page they revisit after each deploy.
-  ~90 production deploys in Nov 2026 made this a large share of both budgets. Batching merges to `main` is the
-  cheapest lever.
+  ~90 production deploys in Nov 2026 made this a large share of both budgets. So since 2026-12-06
+  production deploys **once a night** (see Deploys below), and a commit that changes no site file is never built.
+- **Scheduled jobs run on the GitHub Actions runner, not on Vercel** (2026-12-06; see Scheduled Jobs). Don't move
+  ingest, Fact Flow processing or podcast work back into Vercel functions.
+- `robots.ts` turns away SEO-tool crawlers (Ahrefs, Semrush, MJ12…) that send no readers but trigger regenerations.
 
 These only take effect while the page avoids Dynamic APIs — see the client-selection note above. `/articles`
 and `/search` read `searchParams` and so are dynamic by nature no matter which client they use; the
@@ -1219,6 +1220,34 @@ delays (scheduled runs were starting 10–14 h late in late Nov 2026). Without t
 path still runs. Podcast rows' Ingest button is unchanged.
 
 ---
+
+### Jobs run on the runner (2026-12-06)
+
+The Vercel Hobby account was paused in Dec 2026 for going over Active CPU (4h42m of 4h) and ISR writes. To keep
+long jobs off Vercel, `ingest.yml` runs each step's **route handler itself on the GitHub Actions runner**:
+`scripts/automation-call.sh` → `npx tsx scripts/run-route.ts <path> [body]`, which imports the route module
+(`/api/scraped-sources/run`, `/api/ingest`, `/api/podcasts/auto`, `/api/research/process`) and calls `POST` with a
+CRON_SECRET request. Same code, same JSON, no 300 s limit, and no Vercel CPU or memory. With
+`LOCREPORT_OFFSITE_JOB=1`, `lib/revalidate.ts` collects paths instead of calling `revalidatePath` (there is no
+Next cache on the runner); the runner sends them to `POST /api/revalidate` (CRON_SECRET, concrete paths only)
+after each call, so publishes still appear at once. Route handlers' `console.log` goes to stderr there, because
+the workflow reads the JSON answer from stdout.
+
+This mode switches on when the repository has the secrets `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
+and `OPENAI_API_KEY` (plus `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `GEMINI_API_KEY`, `RESEND_API_KEY`, `ADMIN_EMAIL`,
+`DIGEST_FROM_EMAIL` for the parts that use them). Without them each step falls back to curling locreport.com.
+A new job route must be added to `ROUTES` in `scripts/run-route.ts`. The weekly digest still runs on Vercel.
+
+### Deploys (2026-12-06)
+
+- `vercel.json` sets `git.deploymentEnabled.main = false`: merging to `main` does **not** deploy production.
+  `.github/workflows/deploy.yml` runs nightly at 01:30 UTC, and if site files changed since the
+  `vercel-deployed` tag, POSTs the `VERCEL_DEPLOY_HOOK` secret (a Vercel deploy hook for `main`) and moves the
+  tag. **Run workflow** on it deploys at once; tick *force* to deploy even with no site change. Preview
+  deploys of other branches are unchanged.
+- `ignoreCommand` (`scripts/vercel-ignore-build.sh`) skips any build whose changes since the last deployment are
+  only non-site files (`scripts/site-files.sh`: `.github/`, `tests/`, `docs/`, `supabase/`, `scripts/`, `*.md`).
+  Any doubt builds.
 
 ## Deployment Notes
 

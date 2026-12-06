@@ -15,7 +15,19 @@ const ARTICLE_PATHS = [
 // `/feed.xml` and `/fact-flow/feed.xml` are force-dynamic, so they need no invalidation.
 const FACT_PATHS = ['/', '/fact-flow']
 
+/**
+ * Set by scripts/run-route.ts when a scheduled job runs on a GitHub Actions runner
+ * instead of a Vercel function. There is no Next.js cache to invalidate in that
+ * process, so the paths are collected here and the runner sends them to
+ * /api/revalidate in one request when the job ends.
+ */
+export const offsiteRevalidations = new Set<string>()
+
 function revalidateAll(paths: Iterable<string>) {
+  if (process.env.LOCREPORT_OFFSITE_JOB === '1') {
+    for (const path of paths) offsiteRevalidations.add(path)
+    return
+  }
   for (const path of paths) {
     try {
       revalidatePath(path)

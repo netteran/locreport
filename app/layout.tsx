@@ -73,12 +73,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </Script>
         {children}
         <Analytics />
-        {/* Infolinks: kept as plain tags at the very end of <body>, exactly as Infolinks supplies them. */}
-        <script
-          type="text/javascript"
-          dangerouslySetInnerHTML={{ __html: ' var infolinks_pid = 3450134; var infolinks_wsid = 0; ' }}
-        />
-        <script type="text/javascript" src="//resources.infolinks.com/js/infolinks_main.js" />
       </body>
     </html>
   )
