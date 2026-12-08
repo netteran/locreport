@@ -1366,17 +1366,18 @@ Pro upgrade.
 
 ### Optional article citations
 
-Article body citations are optional in both source-based generation and publication. `validateSourceCitations` checks any supplied external links against the selected evidence without enforcing a minimum citation count. Selected source URLs remain attached through `finish_composition_generation` and `publish_editorial_draft` even when body links are omitted, preserving evidence provenance and Fact Flow links. Default industry and synthesis prompts allow articles without citations; factual grounding and accurate attribution of claims and quotes still apply.
+Article body citations are optional in both source-based generation and publication. `validateSourceCitations` only requires that a composition has at least one selected source; body links may point anywhere, including sources beyond the selected evidence (owner's call, 2026-12-08 — it used to fail generation and publishing with "Generated article cites a source outside the selected evidence"). The prompts still tell the model to copy supplied URLs exactly and never invent one. Selected source URLs remain attached through `finish_composition_generation` and `publish_editorial_draft` even when body links are omitted, preserving evidence provenance and Fact Flow links. Default industry and synthesis prompts allow articles without citations; factual grounding and accurate attribution of claims and quotes still apply.
 
 ### Brief source credit
 
-A brief (`content_type='brief'`) is publishable when it has one valid original source URL, ends with
-`*Sources: [Source Name](url)*` citing that source, and runs 200–450 words (`validateEditorialProtocol` in
-`lib/editorialProtocol.ts`). **The opening paragraph does not have to link the source** — that requirement
-was removed on 2026-11-26 at the owner's request, after it blocked a re-run Signal Room podcast brief. URLs
+A brief (`content_type='brief'`) is publishable when it has one valid original source URL and runs 200–450
+words (`validateEditorialProtocol` in `lib/editorialProtocol.ts`; a closing Sources line is left out of the
+count). **Neither the opening paragraph nor a closing `*Sources: [Source Name](url)*` line has to credit the
+source** — the opening-link rule was removed on 2026-11-26 after it blocked a re-run Signal Room podcast brief,
+and the closing-line rule ("End the brief with *Sources: …*") on 2026-12-08, both at the owner's request. URLs
 are compared by `sourceKey()`, so `www.`, a trailing slash, tracking parameters and `youtu.be/ID` vs
-`youtube.com/watch?v=ID` count as the same source. Re-run and compose call `ensureBriefSourcing()` to add the
-Sources line when the model omits it (a podcast brief credits the show name); it never edits the opening.
+`youtube.com/watch?v=ID` count as the same source. Re-run and compose still call `ensureBriefSourcing()` to add the
+Sources line when the model omits it, as a courtesy rather than a publishing requirement (a podcast brief credits the show name); it never edits the opening.
 
 ### Editorial titles and independent Fact Flow processing
 

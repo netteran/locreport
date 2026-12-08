@@ -102,16 +102,13 @@ export function validateEditorialProtocol(type: ContentType, markdown: string, o
   if (type === 'brief') {
     const url = sourceUrl(originalSource)
     if (!url) throw new Error('An industry brief needs one valid original source URL.')
-    const key = sourceKey(url.href)
-    // The source is credited by the closing Sources line. Linking it in the opening
-    // paragraph is no longer required (owner's call, 2026-11-26).
-    const closing = closingSources(tidyBriefSources(markdown))
-    const matchesSource = (link: Tokens.Link) => sameSource(link.href, key) && !genericAnchor.test(link.text.trim())
-    const footnote = closing ? links(marked.lexer(closing.line)) : []
-    if (footnote.length !== 1 || !matchesSource(footnote[0])) {
-      throw new Error(`End the brief with *Sources: [Source Name](${url.href})*.`)
-    }
-    const count = words(closing!.body)
+    // Neither an opening-paragraph link (dropped 2026-11-26) nor a closing
+    // *Sources: …* line (dropped 2026-12-08) is required any more: owner's calls.
+    // Generation still adds the Sources line when missing (ensureBriefSourcing),
+    // but publishing no longer refuses a brief without one. The word count
+    // leaves out a closing Sources line when there is one.
+    const tidy = tidyBriefSources(markdown)
+    const count = words(closingSources(tidy)?.body ?? tidy)
     if (count < 200 || count > 450) throw new Error(`Keep industry briefs between 200 and 450 words. This brief has ${count} words.`)
   }
 

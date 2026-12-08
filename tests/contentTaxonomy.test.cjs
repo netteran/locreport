@@ -38,13 +38,14 @@ const takeaways = '## Why this matters\n\n- Buyers can plan a pilot against real
 const footnote = `*Sources: [The original publisher](${original})*`
 const brief = [lead, paragraph.repeat(10).replaceAll('.Buyers', '. Buyers'), footnote].join('\n\n')
 
-test('brief approval requires the matching final footnote, not an opening link or takeaways', () => {
+test('brief approval needs a source URL and the word range, not a footnote, opening link or takeaways', () => {
   assert.doesNotThrow(() => validateEditorialProtocol('brief', brief, original))
   assert.throws(() => validateEditorialProtocol('brief', brief, null), /valid original source/)
   // The opening paragraph no longer has to link the source (owner's call, 2026-11-26).
   assert.doesNotThrow(() => validateEditorialProtocol('brief', brief.replace(lead, 'The publisher made an announcement on Monday about a new localization service.'), original))
-  assert.throws(() => validateEditorialProtocol('brief', brief.replace(footnote, footnote.slice(1)), original), /End the brief/)
-  assert.throws(() => validateEditorialProtocol('brief', brief.replace(footnote, footnote.replace('edition=1', 'edition=2')), original), /End the brief/)
+  // Nor does it need a closing Sources line citing that source (owner's call, 2026-12-08).
+  assert.doesNotThrow(() => validateEditorialProtocol('brief', brief.replace(footnote, footnote.slice(1)), original))
+  assert.doesNotThrow(() => validateEditorialProtocol('brief', brief.replace(footnote, footnote.replace('edition=1', 'edition=2')), original))
   assert.throws(() => validateEditorialProtocol('brief', [lead, footnote].join('\n\n'), original), /200 and 450 words/)
   assert.equal(presentBrief(brief, original), brief)
 })
@@ -57,8 +58,11 @@ test('brief credits accept the same source written differently', () => {
   assert.notEqual(sourceKey('https://example.test/news?edition=2'), sourceKey(original))
   const shortForm = brief.replaceAll(original, 'https://www.example.test/news/?edition=1&utm_medium=feed')
   assert.doesNotThrow(() => validateEditorialProtocol('brief', shortForm, original))
-  assert.throws(() => validateEditorialProtocol('brief', brief.replace(footnote, '*Sources: [Elsewhere](https://other.test/x)*'), original),
-    /End the brief with \*Sources: \[Source Name\]\(https:\/\/example\.test\/news\?edition=1\)\*/)
+})
+
+test('a brief publishes without a closing Sources line, or with one citing another source', () => {
+  assert.doesNotThrow(() => validateEditorialProtocol('brief', brief.replace(footnote, '*Sources: [Elsewhere](https://other.test/x)*'), original))
+  assert.doesNotThrow(() => validateEditorialProtocol('brief', brief.replace(footnote, ''), original))
 })
 
 test('generated briefs get the closing Sources line publishing requires', () => {
@@ -92,8 +96,8 @@ test('a Sources line run on from the last paragraph, after <br /> lines or split
   assert.equal((presentBrief(written, episode).match(/\*Sources:/g) || []).length, 1)
   // Run on without any break at all.
   assert.doesNotThrow(() => validateEditorialProtocol('brief', `${body}\n*Sources: [Signal Room](${episode})*`, episode))
-  // Text after the Sources line still fails: it has to be the end of the brief.
-  assert.throws(() => validateEditorialProtocol('brief', `${body}\n\n*Sources: [Signal Room](${episode})*\n\nMore text after.`, episode), /End the brief/)
+  // Text after a Sources line is fine too: the line is no longer required.
+  assert.doesNotThrow(() => validateEditorialProtocol('brief', `${body}\n\n*Sources: [Signal Room](${episode})*\n\nMore text after.`, episode))
   assert.equal(tidyBriefSources(brief), brief)
 })
 
