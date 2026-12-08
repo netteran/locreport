@@ -46,7 +46,7 @@ test('stale, undated, incomplete and opinion evidence cannot auto-publish', () =
   assert.equal(mayAutoPublish({ ...e, event_date: null }, null, 'full', now), false)
   assert.equal(mayAutoPublish({ ...e, newsworthy: false }, null, 'full', now), false)
 })
-test('citations are optional with multiple sources and invented source URLs are rejected', () => {
+test('citations are optional with multiple sources and links beyond the selection are allowed', () => {
   const urls = ['https://a.example/news', 'https://b.example/news']
   assert.equal(
     validateSourceCitations('[A](https://a.example/news) [B](https://b.example/news)', urls).size,
@@ -54,17 +54,18 @@ test('citations are optional with multiple sources and invented source URLs are 
   )
   assert.equal(validateSourceCitations('[A](https://a.example/news)', urls).size, 1)
   assert.equal(validateSourceCitations('Analysis without inline links.', urls).size, 0)
-  assert.throws(
-    () => validateSourceCitations('[C](https://invented.example/news)', urls),
-    /outside/
+  assert.equal(validateSourceCitations('[C](https://other.example/news)', urls).size, 0)
+  assert.equal(
+    validateSourceCitations('[A](https://a.example/news) [C](https://other.example/news)', urls).size,
+    1
   )
 })
 
-test('single-source articles may omit citations but cannot invent another source', () => {
+test('single-source articles may omit citations and may link other sources', () => {
   const urls = ['https://a.example/news']
   assert.equal(validateSourceCitations('[Source](https://a.example/news)', urls).size, 1)
   assert.equal(validateSourceCitations('No attribution.', urls).size, 0)
-  assert.throws(() => validateSourceCitations('[Other](https://b.example/news)', urls), /outside/)
+  assert.equal(validateSourceCitations('[Other](https://b.example/news)', urls).size, 0)
   assert.throws(() => validateSourceCitations('No evidence.', []), /at least one selected source/)
 })
 

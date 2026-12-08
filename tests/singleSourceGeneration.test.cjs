@@ -137,7 +137,7 @@ test('vague source wording gets one repair after saved house style and keeps the
   assert.deepEqual(calls.map(c => c.name), ['claim_composition_generation', 'finish_composition_generation'])
 })
 
-test('style repair cannot repoint a citation and does not bypass article URL validation', async () => {
+test('style repair cannot repoint a citation, and links beyond the selected evidence are kept', async () => {
   const body = '# Article\n\n' + 'A practical implication. '.repeat(30)
   for (const firstUrl of [url, 'https://invented.test']) {
     const first = `${body}[source](${firstUrl})`
@@ -149,8 +149,10 @@ test('style repair cannot repoint a citation and does not bypass article URL val
       assert.match(calls[1].params.p_content, /\[source\]/)
       assert.ok(calls[1].params.p_content.includes(url))
     } else {
-      assert.equal(response.status, 500)
-      assert.equal(calls.length, 1, 'unsupported citations must not create a draft')
+      // Citing a source outside the selected evidence no longer fails generation (2026-12-08).
+      assert.equal(response.status, 200)
+      assert.ok(calls[1].params.p_content.includes(firstUrl))
+      assert.deepEqual(calls[1].params.p_urls, [url])
     }
   }
 })

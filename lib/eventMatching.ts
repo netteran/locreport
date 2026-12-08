@@ -121,15 +121,16 @@ export function mayAutoPublish(
   return Number.isFinite(age) && age >= -86400000 && age <= 42 * 86400000
 }
 
+// An article built from selected evidence needs at least one selected source, but its body may
+// link anywhere: links beyond the selected evidence are allowed (owner's call, 2026-12-08).
+// Returns the selected sources the body actually links.
 export function validateSourceCitations(content: string, urls: string[]) {
-  const allowed = new Set(urls.map(canonicalSourceUrl))
-  if (!allowed.size) throw new Error('Article requires at least one selected source')
+  const selected = new Set(urls.map(canonicalSourceUrl))
+  if (!selected.size) throw new Error('Article requires at least one selected source')
   const used = new Set<string>()
   for (const match of content.matchAll(/\[[^\]]+\]\((https?:\/\/[^\s)]+)\)/g)) {
     const url = canonicalSourceUrl(match[1])
-    if (!allowed.has(url))
-      throw new Error('Generated article cites a source outside the selected evidence')
-    used.add(url)
+    if (selected.has(url)) used.add(url)
   }
   return used
 }
