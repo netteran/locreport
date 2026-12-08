@@ -1,8 +1,7 @@
 import { marked, type Token, type Tokens } from 'marked'
 import { type ContentType } from './contentTaxonomy'
-import { domainToPublisher } from './utils'
 
-export const BRIEF_PROTOCOL = 'Write 200–450 words about one development. Do not add a “Why this matters”, “Key takeaways” or similar bullet summary. End with *Sources: [Source Name](exact supplied URL)*.'
+export const BRIEF_PROTOCOL = 'Write 200–450 words about one development. Do not add a “Why this matters”, “Key takeaways” or similar bullet summary.'
 export const ANALYSIS_PROTOCOL = 'Aim for 600–1,500+ words when supported. Connect the evidence, explain market implications, and cite named sources naturally in body paragraphs. Avoid a generic source list at the end. A references list is appropriate for official multi-page documents or PDFs only.'
 
 function sourceUrl(value: string | null | undefined): URL | null {
@@ -40,7 +39,6 @@ export function sourceKey(value: string | null | undefined): string | null {
   return `${host}${url.pathname.replace(/\/+$/, '')}${query}`
 }
 
-const sameSource = (href: string, key: string | null) => key !== null && sourceKey(href) === key
 
 function links(tokens: Token[]) {
   const result: Tokens.Link[] = []
@@ -56,7 +54,6 @@ function meaningfulTokens(markdown: string) {
 
 const whyHeading = /^why this matters[.:]?$/i
 const sourcesLine = /^\*Sources:\s[\s\S]+\*$/i
-const genericAnchor = /^(?:sources?|here|links?|read more|click here|\d+)$/i
 
 const BREAK_ONLY_LINE = /^[ \t]*(?:<br\s*\/?>[ \t]*)+$/i
 
@@ -104,8 +101,7 @@ export function validateEditorialProtocol(type: ContentType, markdown: string, o
     if (!url) throw new Error('An industry brief needs one valid original source URL.')
     // Neither an opening-paragraph link (dropped 2026-11-26) nor a closing
     // *Sources: …* line (dropped 2026-12-08) is required any more: owner's calls.
-    // Generation still adds the Sources line when missing (ensureBriefSourcing),
-    // but publishing no longer refuses a brief without one. The word count
+    // Nothing adds a Sources line for the writer either (2026-12-08). The word count
     // leaves out a closing Sources line when there is one.
     const tidy = tidyBriefSources(markdown)
     const count = words(closingSources(tidy)?.body ?? tidy)
@@ -156,38 +152,12 @@ export function stripTakeaways(markdown: string) {
   return result
 }
 
-const escapeLinkText = (text: string) => text.replace(/([\\`*_{}\[\]<>!#|])/g, '\\$1')
-const linkTarget = (url: URL) => url.href.replace(/\(/g, '%28').replace(/\)/g, '%29')
-
 /**
- * Make a brief end with the *Sources: [Name](url)* line validateEditorialProtocol
- * requires. A generator is told to write it but doesn't always; this appends it
- * when missing (or replaces a Sources line that cites something else) and leaves
- * a brief that already has it untouched. The opening paragraph is never changed.
+ * Render a brief as written. Nothing adds a Sources line any more (owner's call,
+ * 2026-12-08): the auto-added "*Sources: Youtube*" line duplicated the credit the
+ * writer had already given. Only stored "Why this matters" lists are hidden, and a
+ * Sources line the writer did include is tidied so it renders as one line.
  */
-export function ensureBriefSourcing(
-  markdown: string,
-  originalSource: string | null | undefined,
-  sourceName?: string | null,
-  { replaceFootnote = true }: { replaceFootnote?: boolean } = {},
-) {
-  const source = sourceUrl(originalSource)
-  if (!source) return markdown
-  const key = sourceKey(source.href)
-  const name = sourceName?.trim() || domainToPublisher(source.hostname)
-  const link = `[${escapeLinkText(name)}](${linkTarget(source)})`
-  const credits = (found: Tokens.Link) => sameSource(found.href, key) && !genericAnchor.test(found.text.trim())
-  const result = tidyBriefSources(markdown).trimEnd()
-  const closing = closingSources(result)
-  if (!closing) return `${result}\n\n*Sources: ${link}*`
-  const cited = links(marked.lexer(closing.line))
-  if (!replaceFootnote || (cited.length === 1 && credits(cited[0]))) return result
-  return `${closing.body.trimEnd()}\n\n*Sources: ${link}*`
-}
-
-/** Briefs without a Sources line get one for their saved original source at render; the copy is not rewritten. */
-export function presentBrief(markdown: string, originalSource: string | null) {
-  const stripped = stripTakeaways(markdown)
-  // Rendering never rewrites an existing Sources line: published copy may cite several.
-  return sourceUrl(originalSource) ? ensureBriefSourcing(stripped, originalSource, null, { replaceFootnote: false }) : stripped
+export function presentBrief(markdown: string) {
+  return tidyBriefSources(stripTakeaways(markdown))
 }

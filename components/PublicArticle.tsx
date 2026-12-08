@@ -71,7 +71,7 @@ export async function PublicArticle({ slug, contentType }: { slug: string; conte
 
   // Strip leading H1; the article header already shows it.
   const content = a.content.replace(/^#\s+[^\n]+\n?/, '').trimStart()
-  const body = contentType === 'brief' ? presentBrief(content, a.source_url) : stripTakeaways(content)
+  const body = contentType === 'brief' ? presentBrief(content) : stripTakeaways(content)
   // Skip the deck when it only repeats the opening paragraph.
   const deck = a.excerpt && !excerptRepeatsLead(a.excerpt, body) ? a.excerpt : null
   const rawHtml = marked.parse(body) as string

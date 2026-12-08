@@ -1376,8 +1376,10 @@ count). **Neither the opening paragraph nor a closing `*Sources: [Source Name](u
 source** — the opening-link rule was removed on 2026-11-26 after it blocked a re-run Signal Room podcast brief,
 and the closing-line rule ("End the brief with *Sources: …*") on 2026-12-08, both at the owner's request. URLs
 are compared by `sourceKey()`, so `www.`, a trailing slash, tracking parameters and `youtu.be/ID` vs
-`youtube.com/watch?v=ID` count as the same source. Re-run and compose still call `ensureBriefSourcing()` to add the
-Sources line when the model omits it, as a courtesy rather than a publishing requirement (a podcast brief credits the show name); it never edits the opening.
+`youtube.com/watch?v=ID` count as the same source. **Nothing adds a Sources line automatically** (owner's call,
+2026-12-08): compose, re-run and the public render (`presentBrief`) used to append one when missing, which put a
+second "*Sources: Youtube*" line under a brief that already credited its source in its own words.
+`ensureBriefSourcing()` is gone and `BRIEF_PROTOCOL` no longer asks the model for the line.
 
 ### Editorial titles and independent Fact Flow processing
 
