@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const { load } = require('./fixtures/typescript.cjs')
 
 const { articleHref, getContentBadge, isArticlePath, isContentType } = load('lib/contentTaxonomy.ts')
-const { validateEditorialProtocol, presentBrief, stripTakeaways, ensureBriefSourcing, sourceKey, tidyBriefSources } = load('lib/editorialProtocol.ts')
+const { validateEditorialProtocol, presentBrief, stripTakeaways, sourceKey, tidyBriefSources } = load('lib/editorialProtocol.ts')
 const { feedPageNumber, feedPagePath, validFeedCursor } = load('lib/feedPagination.ts')
 const { serializeJsonLd } = load('lib/seo.ts')
 
@@ -47,7 +47,7 @@ test('brief approval needs a source URL and the word range, not a footnote, open
   assert.doesNotThrow(() => validateEditorialProtocol('brief', brief.replace(footnote, footnote.slice(1)), original))
   assert.doesNotThrow(() => validateEditorialProtocol('brief', brief.replace(footnote, footnote.replace('edition=1', 'edition=2')), original))
   assert.throws(() => validateEditorialProtocol('brief', [lead, footnote].join('\n\n'), original), /200 and 450 words/)
-  assert.equal(presentBrief(brief, original), brief)
+  assert.equal(presentBrief(brief), brief)
 })
 
 test('brief credits accept the same source written differently', () => {
@@ -65,22 +65,15 @@ test('a brief publishes without a closing Sources line, or with one citing anoth
   assert.doesNotThrow(() => validateEditorialProtocol('brief', brief.replace(footnote, ''), original))
 })
 
-test('generated briefs get the closing Sources line publishing requires', () => {
-  const body = paragraph.repeat(10).replaceAll('.Buyers', '. Buyers')
+test('briefs render as written: no Sources line is added', () => {
   const episode = 'https://www.youtube.com/watch?v=abc123XYZ'
-  const opening = 'The Signal Room Podcast discussed agentic localization this week.'
-  const uncredited = ['# Episode brief', opening, body].join('\n\n')
-  const credited = ensureBriefSourcing(uncredited, episode, 'The Signal Room Podcast')
-  assert.ok(credited.startsWith(['# Episode brief', opening, body].join('\n\n')), 'the opening paragraph is left as written')
-  assert.match(credited, /\n\n\*Sources: \[The Signal Room Podcast\]\(https:\/\/www\.youtube\.com\/watch\?v=abc123XYZ\)\*$/)
+  const body = paragraph.repeat(10).replaceAll('.Buyers', '. Buyers')
+  const credited = `${body}\n\nSource: Nimdzi Live – Interview with a guest.`
+  assert.equal(presentBrief(credited), credited)
   assert.doesNotThrow(() => validateEditorialProtocol('brief', credited, episode))
-  // A wrong Sources line is replaced; a correct brief is left exactly as it was.
-  const wrongNote = ensureBriefSourcing(brief.replace(footnote, '*Sources: [Elsewhere](https://other.test/x)*'), original)
-  assert.doesNotThrow(() => validateEditorialProtocol('brief', wrongNote, original))
-  assert.equal(ensureBriefSourcing(brief, original), brief)
-  // Rendering keeps an existing multi-source line untouched.
+  // An existing multi-source line is left untouched.
   const multi = brief.replace(footnote, `*Sources: [A](${original}), [B](https://other.test/x)*`)
-  assert.equal(presentBrief(multi, original), multi)
+  assert.equal(presentBrief(multi), multi)
 })
 
 test('a Sources line run on from the last paragraph, after <br /> lines or split across lines, still counts', () => {
@@ -93,7 +86,7 @@ test('a Sources line run on from the last paragraph, after <br /> lines or split
   assert.ok(tidy.endsWith(`check out the full episode.\n\n*Sources: [The Buyer of the Future -The Signal Room Podcast](${episode})*`))
   assert.doesNotMatch(tidy, /<br/)
   // Rendering tidies it too and does not add a second Sources line.
-  assert.equal((presentBrief(written, episode).match(/\*Sources:/g) || []).length, 1)
+  assert.equal((presentBrief(written).match(/\*Sources:/g) || []).length, 1)
   // Run on without any break at all.
   assert.doesNotThrow(() => validateEditorialProtocol('brief', `${body}\n*Sources: [Signal Room](${episode})*`, episode))
   // Text after a Sources line is fine too: the line is no longer required.
@@ -103,19 +96,15 @@ test('a Sources line run on from the last paragraph, after <br /> lines or split
 
 test('stored "Why this matters" bullet lists are removed when a brief renders', () => {
   const stored = [lead, paragraph, takeaways, footnote].join('\n\n')
-  assert.equal(presentBrief(stored, original), [lead, paragraph, footnote].join('\n\n'))
+  assert.equal(presentBrief(stored), [lead, paragraph, footnote].join('\n\n'))
   assert.equal(stripTakeaways(`${paragraph}\n\n${takeaways}`), paragraph)
   const prose = `${paragraph}\n\n## Why this matters\n\nA written section that argues a point.`
   assert.equal(stripTakeaways(prose), prose)
 })
 
-test('historical brief rendering credits stored evidence without adding takeaways', () => {
+test('historical briefs render without takeaways or an added Sources line', () => {
   const legacy = 'A historical brief about the release.\n\nAdditional detail.'
-  const rendered = presentBrief(legacy, original)
-  assert.ok(rendered.startsWith(legacy + '\n\n'), 'the copy itself is not rewritten')
-  assert.doesNotMatch(rendered, /Why this matters/)
-  assert.match(rendered, /\*Sources: \[Example\]\(https:\/\/example\.test\/news\?edition=1\)\*$/)
-  assert.equal(presentBrief(legacy, null), legacy)
+  assert.equal(presentBrief(legacy), legacy)
 })
 
 test('analysis citations stay inline, with an exception for official document lists', () => {
