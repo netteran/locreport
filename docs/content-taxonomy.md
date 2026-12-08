@@ -10,11 +10,7 @@
 
 Choose **Editorial format** in Compose, Direct entry, or Draft review. The published article editor can correct a story’s classification. Use the monthly reporting workspace to create reports and preserve their evidence and coverage dates.
 
-A brief needs one original source URL. Credit the named publisher, spokesperson, or document in the lead with an inline link. Do not add a **Why this matters** or takeaways bullet list: generic bullets make a brief read like automated aggregation, and any stored ones are stripped when the page renders. End on a separate line using the following Markdown.
-
-```markdown
-*Sources: [Publisher or document name](https://publisher.example/release)*
-```
+A brief needs one original source URL and 200–450 words. Credit the source however reads best, for example by naming the publisher, spokesperson or document in the text. A closing Sources line is optional, and nothing adds one for you. Do not add a **Why this matters** or takeaways bullet list: generic bullets make a brief read like automated aggregation, and any stored ones are stripped when the page renders.
 
 For analysis, put citations at the claims they support. Use natural anchor text, for example **Slator’s latest market report**. Reserve lists at the end for official multi-page documents. Editors should verify that a document is official and that the linked material supports the claim.
 
