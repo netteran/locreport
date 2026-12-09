@@ -21,10 +21,10 @@
 .admin-panel { padding: 20px; }
 .admin-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg-secondary); }
 .admin-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 9px; }
-.admin-shell table { width: 100%; font-size: 12px; }
-.admin-shell th { font-size: 11px; font-weight: 600; text-align: left; }
-.admin-shell :is(th, td) { padding: 10px 8px; }
-.admin-shell tbody tr:hover { background: var(--accent-soft); }
+.admin-shell table:not(.post-content *) { width: 100%; font-size: 12px; }
+.admin-shell th:not(.post-content *) { font-size: 11px; font-weight: 600; text-align: left; }
+.admin-shell :is(th, td):not(.post-content *) { padding: 10px 8px; }
+.admin-shell tbody tr:not(.post-content *):hover { background: var(--accent-soft); }
 .admin-shell [role="alert"] { overflow-wrap: anywhere; }
 .admin-skip-link { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .admin-skip-link:focus { position: fixed; top: 80px; left: 20px; z-index: 100; width: auto; height: auto; padding: 12px; background: var(--surface); clip-path: none; }
