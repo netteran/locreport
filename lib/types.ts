@@ -77,6 +77,8 @@ export interface Draft {
   source_published_at: string | null
   image_url: string | null
   image_alt: string | null
+  // Optional summary set before approval (drafts.excerpt, 20261209_draft_excerpt.sql).
+  excerpt?: string | null
   status: 'pending' | 'approved' | 'rejected' | 'rerunning' | 'rerun'
   composition_id?: string | null
   research_only?: boolean

@@ -86,7 +86,7 @@ export async function approveDraft(
     const baseSlug = overrides.slug?.trim() || (monthlyReport ? draft.slug : slugify(title) || 'untitled')
     if (!baseSlug || !validSlugSegment(baseSlug)) throw new Error('Use a slug made of letters, numbers, hyphens, underscores, or dots.')
     const slug = await uniqueSlug(baseSlug, 'articles', supabase)
-    const excerpt = overrides.excerpt?.trim() || (monthlyReport
+    const excerpt = overrides.excerpt?.trim() || draft.excerpt?.trim() || (monthlyReport
       ? extractTeaser(content.replace(/^#\s+.+$/m, '').trim(), 1)
       : extractTeaser(content))
     const publisher = overrides.publisher?.trim() || 'LocReport'
