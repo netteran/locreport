@@ -58,8 +58,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       }
     }
     if ('target_words' in b) {
-      if (!Number.isInteger(b.target_words) || b.target_words < 600 || b.target_words > 2400)
-        throw new Error('Length must be 600–2400 words')
+      // No upper limit (owner's call, 2026-12-09): long, complex analyses are allowed.
+      if (!Number.isInteger(b.target_words) || b.target_words < 600)
+        throw new Error('Length must be at least 600 words')
       patch.target_words = b.target_words
     }
     const row = checked(

@@ -8,6 +8,9 @@ import { getDirectoryEntries, linkifyCompanyMentions } from '@/lib/companyLinks'
 import { isYouTubeUrl, parsePodcastConfig, writePodcastArticle, type PodcastConfig } from '@/lib/podcast'
 import { draftSourceName, sourceNameLine } from '@/lib/sourceName'
 
+// Long analyses take minutes to write; Vercel allows up to 300 s.
+export const maxDuration = 300
+
 type Params = { params: Promise<{ id: string }> }
 
 // Guard rail on the reviewer-supplied Stage 2 note — long enough for real editorial

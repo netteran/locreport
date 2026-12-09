@@ -13,6 +13,11 @@ import { writeWithNaturalLinks } from '@/lib/citationStyle'
 import { ANALYSIS_PROTOCOL } from '@/lib/editorialProtocol'
 
 export const maxDuration = 300
+// gpt-4o's output ceiling. A long analysis can take several minutes to write, so the
+// cosmetic citation-wording retry (a second full write) is skipped once the first pass
+// has used this much of the function's time, rather than risk losing the draft.
+const MAX_OUTPUT_TOKENS = 16384
+const REPAIR_CUTOFF_MS = 100_000
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await requireAdmin())) return unauthorized() // CRON_SECRET deliberately confers no generation permission.
   const { id } = await params
@@ -57,11 +62,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const custom = checked(
       await service.from('settings').select('value').eq('key', 'prompt_synthesis').maybeSingle()
     )
+    const started = Date.now()
     const output = await writeWithNaturalLinks<{ title: string; content: string }>(async repair => {
+      if (repair && Date.now() - started > REPAIR_CUTOFF_MS) throw new Error('No time left for the wording retry')
       const completion = await getOpenAI().chat.completions.create({
         model: 'gpt-4o',
         response_format: { type: 'json_object' },
-        max_tokens: 6500,
+        max_tokens: MAX_OUTPUT_TOKENS,
         messages: [
           {
             role: 'system',
@@ -74,7 +81,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         ]
       })
       if (completion.choices[0]?.finish_reason === 'length')
-        throw new Error('Article was truncated; shorten the requested scope and try again')
+        throw new Error('Article hit the model output limit (about 10,000 words) and was cut off; lower the target length and try again')
       const generated = JSON.parse(completion.choices[0]?.message.content || '{}')
       if (
         typeof generated.content !== 'string' ||
