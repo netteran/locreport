@@ -92,6 +92,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (body.source_url !== undefined) patch.source_url = body.source_url
   if (body.image_url !== undefined) patch.image_url = body.image_url || null
   if (body.image_alt !== undefined) patch.image_alt = body.image_alt || null
+  if (typeof body.excerpt === 'string') patch.excerpt = body.excerpt.trim() || null
 
   const { data, error } = await supabase.from('drafts').update(patch).eq('id', id).select().single()
 

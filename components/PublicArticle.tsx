@@ -13,6 +13,7 @@ import { resolvePublicArticle } from '@/lib/articleLookup'
 import { withArticleReferences } from '@/lib/articleReferences'
 import { presentBrief, stripTakeaways } from '@/lib/editorialProtocol'
 import { excerptRepeatsLead } from '@/lib/articleDeck'
+import { enhanceArticleHtml } from '@/lib/articleHtml'
 import { isArticleNoindex } from '@/lib/articleIndexing'
 import { ContentBadge } from './ContentBadge'
 import { withOptionalBriefingCoverage } from '@/lib/briefingCoverage'
@@ -76,7 +77,7 @@ export async function PublicArticle({ slug, contentType }: { slug: string; conte
   const deck = a.excerpt && !excerptRepeatsLead(a.excerpt, body) ? a.excerpt : null
   const rawHtml = marked.parse(body) as string
   // Add target/_blank + rel=noopener to all external links in rendered content
-  const html = rawHtml.replace(/<a (href="https?:\/\/)/g, '<a target="_blank" rel="noopener" $1')
+  const html = enhanceArticleHtml(rawHtml.replace(/<a (href="https?:\/\/)/g, '<a target="_blank" rel="noopener" $1'))
   const date = new Date(a.published_at).toLocaleDateString('en-US', {
     year: 'numeric', month: 'long', day: 'numeric',
   })

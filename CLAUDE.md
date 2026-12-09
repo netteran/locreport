@@ -130,6 +130,8 @@ lib/
                            Monthly reports excluded. Degrades to empty lists on error
   slugify.ts             — URL-safe slug generation
   storage.ts             — Supabase Storage constants for article images (bucket name, size/MIME limits, object key builder)
+  articleHtml.ts         — enhanceArticleHtml(): wraps rendered tables in a scroll box (.post-table) and marks box-drawing
+                           code blocks as diagrams (.post-diagram, shrink-to-fit on phones). Used by PublicArticle and the draft preview
   utils.ts               — articleHref(), extractTeaser(), cn() (Tailwind merge), escapeXml() (shared by every RSS-emitting route)
   revalidate.ts          — revalidateArticleSurfaces()/revalidateFactSurfaces(): on-demand cache
                            invalidation every article/fact write path calls, so a publish appears at once
@@ -327,6 +329,8 @@ image_url text             — optional lead image, carried onto the article on 
 image_alt text
 status 'pending' | 'approved' | 'rejected' | 'rerunning' | 'rerun'
 extracted_facts text       — raw Stage 1 fact sheet the draft was written from; re-runs reuse it verbatim
+excerpt text               — optional summary (deck + meta description) used on approval; empty falls back to the
+                             opening sentences (migration 20261209_draft_excerpt.sql). Editable as Summary on /admin/drafts/[id]
 source_name text           — the outlet to credit when it is not the feed itself (Google News items); see below
 created_at timestamptz
 updated_at timestamptz

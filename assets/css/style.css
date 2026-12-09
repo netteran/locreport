@@ -1254,7 +1254,31 @@ article.post h1 { font-size: clamp(1.9rem, 4.2vw, 2.75rem); margin-top: 0; margi
   border-radius: 0;
 }
 
-/* Tables */
+/* Tables. enhanceArticleHtml wraps each one in .post-table: the frame and the
+   sideways scroll live on the wrapper, so a wide table scrolls on a phone
+   instead of crushing its columns or cutting off its headers. */
+.post-content .post-table {
+  margin: var(--space-6) 0;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+.post-content .post-table:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.post-content .post-table table {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.post-content .post-table th { white-space: normal; }
+.post-content .post-table td { min-width: 6.5rem; }
+/* Four or more columns: keep each readable and let the box scroll on a phone. */
+.post-content .post-table table:has(th:nth-child(4)) td { min-width: 8rem; }
+.post-content .post-table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--bg-secondary) 55%, transparent); }
 .post-content table {
   width: 100%;
   border-collapse: collapse;
@@ -1284,6 +1308,21 @@ article.post h1 { font-size: clamp(1.9rem, 4.2vw, 2.75rem); margin-top: 0; margi
 }
 .post-content tr:last-child td { border-bottom: none; }
 .post-content tbody tr:hover td { background: var(--accent-soft); }
+
+/* Text diagrams (box-drawing flow charts in a code block, marked by
+   enhanceArticleHtml). One system monospace font for every glyph, so the box
+   lines keep their width; tight leading so vertical lines join up; on narrow
+   screens the font shrinks to fit the widest line (--diagram-cols). */
+.post-content pre.post-diagram {
+  padding: var(--space-5) var(--space-4);
+  line-height: 1.15;
+  font-size: min(0.875rem, calc((min(100vw, var(--reading-width, 720px)) - 2 * var(--page-gutter) - 2 * var(--space-4) - 4px) / (var(--diagram-cols, 64) * 0.61)));
+}
+.post-content pre.post-diagram code {
+  font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace;
+  color: var(--text);
+  white-space: pre;
+}
 
 /* HR — ornamental section break */
 .post-content hr {

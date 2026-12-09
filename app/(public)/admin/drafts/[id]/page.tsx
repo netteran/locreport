@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { marked } from 'marked'
+import { enhanceArticleHtml } from '@/lib/articleHtml'
 import { Draft } from '@/lib/types'
 import { ImageDropzone } from '@/components/ImageDropzone'
 import { MonthlyReportEvidence } from '@/components/MonthlyReportEvidence'
@@ -51,6 +52,10 @@ export default function DraftReviewPage() {
   const [editSourceUrl, setEditSourceUrl] = useState('')
   const [editImageUrl, setEditImageUrl] = useState('')
   const [editImageAlt, setEditImageAlt] = useState('')
+  // Summary shown under the headline and used as the meta description. Only
+  // offered once drafts.excerpt exists (20261209_draft_excerpt.sql).
+  const [editExcerpt, setEditExcerpt] = useState('')
+  const [hasExcerpt, setHasExcerpt] = useState(false)
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(() => !!searchParams.get('slug'))
 
   const [impactScore, setImpactScore] = useState(() => searchParams.get('impact_score') ?? '')
@@ -89,6 +94,8 @@ export default function DraftReviewPage() {
         setEditSourceUrl(d.source_url ?? '')
         setEditImageUrl(d.image_url ?? '')
         setEditImageAlt(d.image_alt ?? '')
+        setHasExcerpt('excerpt' in d)
+        setEditExcerpt(d.excerpt ?? '')
         setFactContent(d.fact?.content ?? '')
         setFactPublished(!!d.fact?.article_id)
       })
@@ -116,6 +123,7 @@ export default function DraftReviewPage() {
           source_url: editSourceUrl || null,
           image_url: editImageUrl.trim() || null,
           image_alt: editImageAlt.trim() || null,
+          excerpt: hasExcerpt ? editExcerpt.trim() : undefined,
           fact: draft?.article_type === 'monthly-summary' ? undefined : factContent,
         }),
       })
@@ -150,6 +158,7 @@ export default function DraftReviewPage() {
           source_url: editSourceUrl || null,
           image_url: editImageUrl.trim() || null,
           image_alt: editImageAlt.trim() || null,
+          excerpt: hasExcerpt ? editExcerpt.trim() : undefined,
           impact_score: impactScore ? Number(impactScore) : null,
           time_horizon: timeHorizon || null,
           fact: draft?.article_type === 'monthly-summary' ? undefined : factContent,
@@ -244,6 +253,20 @@ export default function DraftReviewPage() {
             className="mt-1 text-lg font-semibold"
           />
         </div>
+
+        {hasExcerpt && (
+          <div>
+            <Label htmlFor="edit-excerpt">Summary</Label>
+            <Textarea
+              id="edit-excerpt"
+              value={editExcerpt}
+              onChange={e => setEditExcerpt(e.target.value)}
+              rows={2}
+              placeholder="Shown under the headline and in search results. Leave empty to use the opening sentences."
+              className="mt-1"
+            />
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -420,7 +443,8 @@ export default function DraftReviewPage() {
           )}
         </div>
       ) : tab === 'preview' ? (
-        <div className="prose" dangerouslySetInnerHTML={{ __html: marked.parse(content) as string }} />
+        // Same Markdown finishing as the public page (tables, diagrams), so the preview matches.
+        <div className="post-content" dangerouslySetInnerHTML={{ __html: enhanceArticleHtml(marked.parse(content) as string) }} />
       ) : (
         <textarea
           value={content}
