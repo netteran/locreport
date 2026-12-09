@@ -116,7 +116,6 @@ export default function CompositionPage() {
             <Input
               type="number"
               min={600}
-              max={2400}
               step={100}
               value={composition.target_words}
               disabled={locked}
@@ -125,7 +124,8 @@ export default function CompositionPage() {
           </label>
           <p className="text-xs" style={{ color: 'var(--muted)' }}>
             This is a soft target; the evidence determines the useful length. A focused article
-            from one source can be shorter than a broader analysis.
+            from one source can be shorter than a broader analysis. There is no upper limit, but one
+            generation pass tops out at roughly 8,000–10,000 words.
           </p>
           <h2 className="font-semibold">Selected sources ({ids.length}/8)</h2>
           {ids.map((sourceId, index) => {

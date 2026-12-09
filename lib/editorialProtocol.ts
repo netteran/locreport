@@ -3,7 +3,7 @@ import { type ContentType } from './contentTaxonomy'
 import { domainToPublisher } from './utils'
 
 export const BRIEF_PROTOCOL = 'Write 200–450 words about one development. Do not add a “Why this matters”, “Key takeaways” or similar bullet summary. End with *Sources: [Source Name](exact supplied URL)*.'
-export const ANALYSIS_PROTOCOL = 'Aim for 600–1,500+ words when supported. Connect the evidence, explain market implications, and cite named sources naturally in body paragraphs. Avoid a generic source list at the end. A references list is appropriate for official multi-page documents or PDFs only.'
+export const ANALYSIS_PROTOCOL = 'Write at least 600 words. There is no upper limit: when the evidence and any requested length support it, write a long, complex analysis with as many sections as the argument needs. Connect the evidence, explain market implications, and cite named sources naturally in body paragraphs. Avoid a generic source list at the end. A references list is appropriate for official multi-page documents or PDFs only.'
 
 function sourceUrl(value: string | null | undefined): URL | null {
   try {

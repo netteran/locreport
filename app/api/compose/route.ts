@@ -6,6 +6,9 @@ import { classifyArticle } from '@/lib/classify'
 import { isContentType } from '@/lib/contentTaxonomy'
 import { BRIEF_PROTOCOL, ANALYSIS_PROTOCOL, ensureBriefSourcing } from '@/lib/editorialProtocol'
 
+// Long analyses take minutes to write; Vercel allows up to 300 s.
+export const maxDuration = 300
+
 async function getPrompt(key: string, fallback: string): Promise<string> {
   try {
     const supabase = createServiceClient()
