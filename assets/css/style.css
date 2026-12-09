@@ -1066,7 +1066,6 @@ article.post h1 { font-size: clamp(1.9rem, 4.2vw, 2.75rem); margin-top: 0; margi
   border-left: 3px solid var(--accent);
   padding-left: var(--space-4);
 }
-.post-content { margin-top: var(--space-7); font-size: 1.0625rem; line-height: 1.8; overflow-wrap: anywhere; }
 .read-time { font-weight: 400; color: var(--muted); }
 
 /* ── Post meta (byline row) ──────────────────────────────── */
@@ -1136,178 +1135,182 @@ article.post h1 { font-size: clamp(1.9rem, 4.2vw, 2.75rem); margin-top: 0; margi
   white-space: nowrap;
 }
 
-/* ── Rich markdown rendering ─────────────────────────────── */
-
-/* Paragraph spacing */
-.post-content p { margin: 0 0 1.25em; }
-
-/* Section headings within content */
-.post-content h2 {
-  font-size: 1.45rem;
-  font-weight: 700;
+/* ── Article body typography ─────────────────────────────────
+   One system for every article type (briefs, analysis, reports) and for the
+   admin previews of drafts and edits. Sizes are in em of the body text, so
+   the whole scale follows --prose-size; the phone sizes live in the 640px
+   block under Responsive. Vertical rhythm comes from one rule: each block is
+   spaced from the one before it by --prose-flow, headings add more above. */
+.post-content {
+  --prose-size: 1.125rem;
+  --prose-leading: 1.7;
+  --prose-flow: 1.25em;
   margin-top: var(--space-7);
-  margin-bottom: var(--space-3);
-  padding-bottom: var(--space-2);
-  border-bottom: 1px solid var(--hairline);
-  letter-spacing: -0.015em;
-  line-height: 1.25;
+  color: var(--text);
+  font-size: var(--prose-size);
+  line-height: var(--prose-leading);
+  overflow-wrap: break-word;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+}
+
+/* Headings: a clear step above the body text, display face, no rules. */
+.post-content :is(h1, h2, h3, h4) {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-wrap: balance;
+  scroll-margin-top: 96px;
+}
+.post-content h1 {
+  font-size: 2.1em;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+.post-content h2 {
+  font-size: 1.625em;
+  line-height: 1.22;
+  letter-spacing: -0.022em;
 }
 .post-content h3 {
-  font-size: 1.15rem;
-  font-weight: 700;
-  margin-top: var(--space-7);
-  margin-bottom: var(--space-2);
-  letter-spacing: -0.01em;
+  font-size: 1.25em;
+  line-height: 1.3;
+  letter-spacing: -0.014em;
 }
 .post-content h4 {
-  font-size: 0.88rem;
-  font-weight: 700;
-  margin-top: var(--space-5);
-  margin-bottom: var(--space-2);
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--muted);
+  font-size: 1em;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
 }
 
-/* Quotations stay within the reading column, with a quiet inset frame. */
-.post-content blockquote {
-  margin: var(--space-7) 0;
-  padding: 1.15em 1.4em;
-  border-inline-start: 2px solid var(--accent);
-  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
-  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
-}
-.post-content blockquote > p {
-  font-size: 1.04em;
-  font-weight: 500;
-  font-style: normal;
-  color: var(--text);
-  margin: 0.75em 0;
-  line-height: 1.75;
-}
-.post-content blockquote > :first-child { margin-block-start: 0; }
-.post-content blockquote > :last-child { margin-block-end: 0; }
-.post-content blockquote cite,
-.post-content blockquote footer { font-size: 0.85em; font-style: normal; font-weight: 400; color: var(--muted); }
-.post-content blockquote blockquote { margin: 1em 0; padding: 0 0 0 1em; border-color: var(--border); background: none; }
+/* Vertical rhythm, in one ordered list (every selector weighs the same, so
+   the later, more specific situation wins). em values are relative to the
+   element itself, so a heading's space scales with the heading. */
+.post-content > :where(*) { margin-block: 0; }
+.post-content > :where(* + *) { margin-top: var(--prose-flow); }
+.post-content > :where(* + :is(blockquote, figure, .post-table, pre, table, img)),
+.post-content > :where(:is(blockquote, figure, .post-table, pre, table, img) + *) { margin-top: 1.75em; }
+.post-content > :where(* + h4) { margin-top: 1.6em; }
+.post-content > :where(* + h3) { margin-top: 1.7em; }
+.post-content > :where(* + h2) { margin-top: 1.9em; }
+.post-content > :where(* + hr, hr + *) { margin-top: 2.5em; }
+.post-content > :where(hr + :is(h2, h3)) { margin-top: 1.4em; }
+.post-content > :where(:is(h2, h3, h4) + *) { margin-top: 0.6em; }
+.post-content > :where(:is(h2, h3) + :is(h3, h4)) { margin-top: 0.9em; }
 
-/* Explicit markers survive the reset; tight and multi-paragraph lists share a rhythm. */
+/* Section break: a short centred rule with room around it. */
+.post-content hr {
+  width: 72px;
+  height: 1px;
+  margin-inline: auto;
+  border: 0;
+  background: var(--border);
+}
+
+.post-content strong { font-weight: 700; }
+.post-content em { font-style: italic; }
+.post-content a { text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+
+/* Lists keep their markers and indentation; items share the paragraph rhythm. */
 .post-content ul,
 .post-content ol {
-  padding-inline-start: 1.45em;
-  margin: 1.25em 0;
+  padding-inline-start: 1.5em;
   list-style-position: outside;
 }
 .post-content ul { list-style-type: disc; }
 .post-content ol { list-style-type: decimal; }
-.post-content li {
-  margin-block: 0.55em;
-  line-height: 1.75;
-  padding-inline-start: 0.35em;
-}
-.post-content ul > li::marker { color: var(--accent); font-size: 0.85em; }
-.post-content ol > li::marker { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
-.post-content li > p { margin-block: 0.5em; }
-.post-content li > :first-child { margin-block-start: 0; }
-.post-content li > :last-child { margin-block-end: 0; }
-
-/* Nested lists */
-.post-content li > ul,
-.post-content li > ol {
-  margin-block: 0.65em 0.25em;
-}
+.post-content li { padding-inline-start: 0.3em; }
+.post-content li + li { margin-top: 0.55em; }
+.post-content ul > li::marker { color: var(--muted); }
+.post-content ol > li::marker { color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+.post-content li > :is(p, ul, ol) { margin-block: 0.55em 0; }
+.post-content li > :first-child { margin-top: 0; }
 .post-content ul ul { list-style-type: circle; }
 .post-content ul ul ul { list-style-type: square; }
 .post-content ol ol { list-style-type: lower-alpha; }
 .post-content ol ol ol { list-style-type: lower-roman; }
-.post-content a { text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 
-/* Inline code */
-.post-content code:not(pre code) {
-  font-family: var(--font-mono);
-  font-size: 0.875em;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  padding: 0.15em 0.45em;
-  border-radius: 4px;
-  color: var(--accent);
-  word-break: break-word;
+/* Quotations: a quiet left rule, slightly larger text, no box. */
+.post-content blockquote {
+  padding: 0.1em 0 0.1em 1.25em;
+  border-inline-start: 3px solid var(--accent);
+  color: var(--text);
+  font-size: 1.0625em;
+  line-height: 1.6;
 }
+.post-content blockquote > * { margin: 0; }
+.post-content blockquote > * + * { margin-top: 0.75em; }
+.post-content blockquote :is(cite, footer) { color: var(--muted); font-size: 0.85em; font-style: normal; }
+.post-content blockquote blockquote { padding-left: 1em; border-color: var(--border); font-size: 1em; }
 
-/* Code blocks */
-.post-content pre {
+/* Inline code and code blocks. */
+.post-content code:not(pre code) {
+  padding: 0.12em 0.4em;
+  border: 1px solid var(--border);
+  border-radius: 4px;
   background: var(--bg-secondary);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  overflow-wrap: anywhere;
+}
+.post-content pre {
+  overflow-x: auto;
+  padding: 1.1em 1.25em;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: var(--space-5);
-  overflow-x: auto;
-  margin: var(--space-6) 0;
-  font-size: 0.875rem;
+  background: var(--bg-secondary);
+  font-size: 0.8125em;
   line-height: 1.65;
 }
 .post-content pre code {
-  background: none;
-  border: none;
   padding: 0;
-  font-size: inherit;
+  border: 0;
+  background: none;
   color: var(--text);
-  border-radius: 0;
+  font-family: var(--font-mono);
+  font-size: inherit;
 }
 
 /* Tables. enhanceArticleHtml wraps each one in .post-table: the frame and the
    sideways scroll live on the wrapper, so a wide table scrolls on a phone
    instead of crushing its columns or cutting off its headers. */
 .post-content .post-table {
-  margin: var(--space-6) 0;
   overflow-x: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
+  background: var(--surface);
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
 }
 .post-content .post-table:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.post-content .post-table table {
-  margin: 0;
-  border: none;
-  border-radius: 0;
-  overflow: visible;
-  overflow-wrap: normal;
-  word-break: normal;
-}
-.post-content .post-table th { white-space: normal; }
-.post-content .post-table td { min-width: 6.5rem; }
-/* Four or more columns: keep each readable and let the box scroll on a phone. */
-.post-content .post-table table:has(th:nth-child(4)) td { min-width: 8rem; }
-.post-content .post-table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--bg-secondary) 55%, transparent); }
 .post-content table {
   width: 100%;
   border-collapse: collapse;
-  margin: var(--space-6) 0;
-  font-size: 0.92rem;
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  border: 1px solid var(--border);
+  font-size: 0.85em;
+  line-height: 1.55;
 }
-.post-content thead { background: var(--bg-secondary); }
+.post-content > table { border: 1px solid var(--border); }
 .post-content th {
+  padding: 0.85em 1em;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-secondary);
+  color: var(--text);
+  font-size: 0.9em;
   font-weight: 700;
   text-align: left;
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 2px solid var(--border);
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--muted);
-  white-space: nowrap;
+  vertical-align: bottom;
 }
 .post-content td {
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border);
-  line-height: 1.55;
+  padding: 0.85em 1em;
+  border-bottom: 1px solid var(--hairline);
   vertical-align: top;
 }
-.post-content tr:last-child td { border-bottom: none; }
-.post-content tbody tr:hover td { background: var(--accent-soft); }
+.post-content tbody tr:last-child td { border-bottom: 0; }
+.post-content .post-table td { min-width: 6.5rem; }
+/* Four or more columns: keep each readable and let the box scroll on a phone. */
+.post-content .post-table table:has(th:nth-child(4)) td { min-width: 8rem; }
+.post-content td > strong:only-child { color: var(--text); }
 
 /* Text diagrams (box-drawing flow charts in a code block, marked by
    enhanceArticleHtml). One system monospace font for every glyph, so the box
@@ -1324,46 +1327,22 @@ article.post h1 { font-size: clamp(1.9rem, 4.2vw, 2.75rem); margin-top: 0; margi
   white-space: pre;
 }
 
-/* HR — ornamental section break */
-.post-content hr {
-  border: none;
-  margin: var(--space-10) 0;
-  text-align: center;
-  color: var(--muted);
-  font-size: 1.1rem;
-  letter-spacing: 0.5em;
-  overflow: visible;
-}
-.post-content hr::after {
-  content: '· · ·';
-  display: inline-block;
-  position: relative;
-  color: var(--muted);
-  opacity: 0.6;
-}
-
 /* Images */
 .post-content img {
+  display: block;
   width: 100%;
   height: auto;
-  border-radius: var(--radius-md);
-  margin: var(--space-6) 0;
-  display: block;
   border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
-.post-content figure { margin: var(--space-6) 0; }
+.post-content p > img:only-child { margin: 0; }
 .post-content figcaption {
-  font-size: 0.82rem;
+  margin-top: 0.6em;
   color: var(--muted);
-  text-align: center;
-  margin-top: var(--space-2);
-  font-style: italic;
+  font-size: 0.82em;
   line-height: 1.5;
+  text-align: center;
 }
-
-/* Strong / em */
-.post-content strong { font-weight: 700; }
-.post-content em { font-style: italic; }
 
 .post-author-footer {
   margin-top: var(--space-10);
@@ -2417,8 +2396,6 @@ article.page > h1 {
 }
 
 /* ── Monthly Report Post ────────────────────────────────── */
-.monthly-report-post .post-content h2 { margin-top: var(--space-8); }
-.monthly-report-post .post-content h3 { margin-top: var(--space-6); }
 
 /* ============================================================
    Responsive
@@ -2570,8 +2547,10 @@ article.page > h1 {
 @media (max-width: 640px) {
   h1 { font-size: 1.8rem; }
   article.post h1 { font-size: 2rem; }
-  .post-content { font-size: 1rem; }
-  .post-content blockquote { padding: var(--space-4); }
+  .post-content { --prose-size: 1.0625rem; --prose-leading: 1.65; }
+  .post-content h2 { font-size: 1.45em; }
+  .post-content h3 { font-size: 1.2em; }
+  .post-content :is(th, td) { padding: 0.75em 0.85em; }
   .masthead__title { max-width: none; }
   .post-author-footer { flex-direction: column; align-items: flex-start; gap: var(--space-3); }
   .topic-filter-buttons { justify-content: flex-start; }

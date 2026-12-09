@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { marked } from 'marked'
+import { enhanceArticleHtml } from '@/lib/articleHtml'
 import { CitationWordingNote } from '@/components/CitationWordingNote'
 
 interface ArticleEditorProps {
@@ -41,10 +42,10 @@ export function ArticleEditor({ initialContent = '', onPublish, onSaveDraft, loa
           placeholder="# Article title&#10;&#10;Content in Markdown..."
         />
       ) : (
-        <div
-          className="prose max-w-none min-h-64 rounded-lg border border-gray-200 bg-white p-6"
-          dangerouslySetInnerHTML={{ __html: marked.parse(content) as string }}
-        />
+        // Same Markdown finishing and typography as the public article page.
+        <div className="article-preview min-h-64">
+          <div className="post-content" dangerouslySetInnerHTML={{ __html: enhanceArticleHtml(marked.parse(content) as string) }} />
+        </div>
       )}
 
       <CitationWordingNote content={content} />

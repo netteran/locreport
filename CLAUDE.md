@@ -914,6 +914,16 @@ editorial feel. Keep these choices when touching it:
 
 **Theme:** `data-theme="dark"` on `<html>` activates dark mode via CSS variable overrides.
 
+**Article body typography (2026-12-09).** One system in `assets/css/style.css` ("Article body typography")
+styles `.post-content` for every article type and for the admin previews (`/admin/drafts/[id]`,
+`/admin/articles/[id]` + `/admin/compose` via `ArticleEditor`, `/admin/direct`, all wrapped in `.article-preview`).
+Sizes are in em of `--prose-size` (18px desktop, 17px phone); spacing between blocks is one ordered list of
+`.post-content > :where(...)` rules, so add a new block type there rather than giving it its own margins.
+The reading column is 700px (`app/(stories)/reading.css`); tables with 4+ columns step out to 960px on wide
+screens. Never style an article preview with Tailwind's `prose` class: there is no typography plugin, so it
+rendered unstyled (lists without numbers, no paragraph spacing). Admin-wide heading rules must exclude
+`.post-content` (`.admin-page h2:not(.post-content *)`), or they shrink article H2s below body size.
+
 ### The Weekly (digest signup)
 
 **The reader-facing name of the email is "The Weekly".** It is never called a *digest* or a *newsletter*

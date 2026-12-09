@@ -444,7 +444,9 @@ export default function DraftReviewPage() {
         </div>
       ) : tab === 'preview' ? (
         // Same Markdown finishing as the public page (tables, diagrams), so the preview matches.
-        <div className="post-content" dangerouslySetInnerHTML={{ __html: enhanceArticleHtml(marked.parse(content) as string) }} />
+        <div className="article-preview">
+          <div className="post-content" dangerouslySetInnerHTML={{ __html: enhanceArticleHtml(marked.parse(content) as string) }} />
+        </div>
       ) : (
         <textarea
           value={content}
