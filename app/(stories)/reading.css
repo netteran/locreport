@@ -1,5 +1,5 @@
 .article-reading {
-  --reading-width: 720px;
+  --reading-width: 700px;
   --reading-image-width: 960px;
   padding: var(--editorial-top-space) var(--page-gutter) 54px;
   background: var(--bg);
@@ -55,15 +55,16 @@
   border-radius: 16px;
 }
 .article-reading .post-content {
-  margin-top: 30px;
+  margin-top: 32px;
   font-family: var(--font-body);
-  font-size: 1.0625rem;
-  line-height: 1.75;
 }
-.article-reading .post-content :is(h2, h3) {
-  color: var(--text);
-  font-family: var(--font-display);
-  font-weight: 800;
+/* Wide tables step out of the text column on large screens, up to the hero
+   image's width, so five-column comparisons don't need a sideways scroll. */
+@media (min-width: 1100px) {
+  .article-reading .post-content > .post-table:has(th:nth-child(4)) {
+    width: min(var(--reading-image-width), calc(100vw - 2 * var(--page-gutter)));
+    margin-inline: calc((100% - min(var(--reading-image-width), calc(100vw - 2 * var(--page-gutter)))) / 2);
+  }
 }
 @media (max-width: 640px) {
   .article-reading .breadcrumb { margin-bottom: 16px; }

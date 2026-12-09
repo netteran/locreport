@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { marked } from 'marked'
+import { enhanceArticleHtml } from '@/lib/articleHtml'
 import { ContentTypeField } from '@/components/ContentTypeField'
 import { type ContentType } from '@/lib/contentTaxonomy'
 import { Button } from '@/components/ui/button'
@@ -166,11 +167,12 @@ export default function DirectComposePage() {
               className="mt-1 font-mono text-sm"
             />
           ) : (
-            <div
-              className="prose mt-1 min-h-[18rem] rounded-md border p-4 text-sm overflow-auto"
-              style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}
-              dangerouslySetInnerHTML={{ __html: content ? marked.parse(content) as string : '<p style="color:var(--muted)">Nothing to preview yet.</p>' }}
-            />
+            <div className="article-preview mt-1 min-h-[18rem]">
+              <div
+                className="post-content"
+                dangerouslySetInnerHTML={{ __html: content ? enhanceArticleHtml(marked.parse(content) as string) : '<p style="color:var(--muted)">Nothing to preview yet.</p>' }}
+              />
+            </div>
           )}
           <p className="text-xs mt-1" style={{ color: 'var(--muted)' }}>
             Supports Markdown. Content is published unchanged.

@@ -8,7 +8,7 @@
 .admin-page { min-width: 0; }
 .admin-page > div:not(.admin-dashboard) { border: 1px solid var(--border); border-radius: 12px; padding: 28px; background: var(--surface); }
 .admin-page h1 { margin-top: 0; font-family: var(--font-display); font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -.035em; color: var(--text); }
-.admin-page h2 { font-family: var(--font-display); font-size: 16px; line-height: 1.35; font-weight: 600; letter-spacing: -.015em; }
+.admin-page h2:not(.post-content *) { font-family: var(--font-display); font-size: 16px; line-height: 1.35; font-weight: 600; letter-spacing: -.015em; }
 .admin-page__subtitle { margin: 8px 0 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
 .admin-shell :is(input, select, textarea) { accent-color: var(--accent); }
 .admin-shell :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) { max-width: 100%; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--text); font-size: 13px; line-height: 1.5; padding: 8px 10px; }
@@ -21,10 +21,10 @@
 .admin-panel { padding: 20px; }
 .admin-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg-secondary); }
 .admin-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 9px; }
-.admin-shell table { width: 100%; font-size: 12px; }
-.admin-shell th { font-size: 11px; font-weight: 600; text-align: left; }
-.admin-shell :is(th, td) { padding: 10px 8px; }
-.admin-shell tbody tr:hover { background: var(--accent-soft); }
+.admin-shell table:not(.post-content *) { width: 100%; font-size: 12px; }
+.admin-shell th:not(.post-content *) { font-size: 11px; font-weight: 600; text-align: left; }
+.admin-shell :is(th, td):not(.post-content *) { padding: 10px 8px; }
+.admin-shell tbody tr:not(.post-content *):hover { background: var(--accent-soft); }
 .admin-shell [role="alert"] { overflow-wrap: anywhere; }
 .admin-skip-link { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .admin-skip-link:focus { position: fixed; top: 80px; left: 20px; z-index: 100; width: auto; height: auto; padding: 12px; background: var(--surface); clip-path: none; }
@@ -338,3 +338,8 @@
 .admin-keywords-value { display:block; width:92px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .admin-briefing-list { padding-left:20px; list-style:disc; }
 .admin-briefing-list li { margin:10px 0; }
+
+/* Article previews (drafts, edits, direct): the public article typography in
+   a framed reading column, with the reader display face. */
+.admin-shell .article-preview { padding: clamp(18px, 4vw, 40px); border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.admin-shell .article-preview .post-content { --font-display: 'Manrope', var(--font-body); max-width: 700px; margin: 0 auto; }
