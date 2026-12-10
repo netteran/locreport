@@ -22,10 +22,22 @@ test('a long summary is shortened so the whole post fits X', () => {
   assert.match(text, /… https:\/\/locreport\.com\/analysis\/long\/$/)
 })
 
-test('a fact is posted as it is, shortened only past the limit', () => {
-  assert.equal(factShareText('RWS reported revenue of £1.1bn.'), 'RWS reported revenue of £1.1bn.')
-  assert.ok([...factShareText('a '.repeat(300))].length <= X_POST_LIMIT)
+test('a fact post is the fact, its permalink and the Fact Flow page', () => {
+  const fact = { id: 'f1', content: 'RWS reported revenue of £1.1bn.' }
+  const expected = 'RWS reported revenue of £1.1bn.\n\n🔗 https://locreport.com/fact-flow#f1\nMore facts on Fact Flow: https://locreport.com/fact-flow'
+  assert.equal(factShareText(fact), expected)
+  assert.equal(factShareText(fact, null), expected)
+})
+
+test('a long fact is cut at a word so the X post fits 280 with links as 23 and the emoji as 2', () => {
+  const text = factShareText({ id: '0b5c1e2a-1111-2222-3333-444455556666', content: 'word '.repeat(100).trim() })
+  const weighted = [...text.replace(/https?:\/\/\S+/g, 'x'.repeat(X_LINK_LENGTH))].length + 1
+  assert.ok(weighted <= X_POST_LIMIT, `weighted ${weighted}`)
+  assert.ok(weighted > X_POST_LIMIT - 6, `uses the room: ${weighted}`)
+  assert.match(text, /word…\n\n🔗 https:\/\/locreport\.com\/fact-flow#0b5c1e2a/)
   assert.equal(clampForX('short', 10), 'short')
+  // LinkedIn gets the whole fact.
+  assert.ok(factShareText({ id: 'x', content: 'word '.repeat(100).trim() }, null).startsWith('word '.repeat(99) + 'word\n'))
 })
 
 test('the intent URL encodes the text and only analyses and briefs are shareable', () => {
