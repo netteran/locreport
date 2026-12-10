@@ -42,3 +42,8 @@ export function isShareableArticle(article: Pick<PostReference, 'content_type' |
   const type = getContentType(article)
   return type === 'analysis' || type === 'brief'
 }
+
+// LinkedIn has no share URL that prefills text or picks a company page as the author, so the
+// LinkedIn button copies the post text and opens the LocReport page's admin composer; the
+// editor pastes the text there. The pasted locreport.com link brings LinkedIn's link preview.
+export const LINKEDIN_COMPANY_SHARE_URL = 'https://www.linkedin.com/company/locreport/admin/page-posts/published/?share=true'

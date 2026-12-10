@@ -34,3 +34,8 @@ test('the intent URL encodes the text and only analyses and briefs are shareable
   assert.equal(isShareableArticle({ content_type: 'analysis' }), true)
   assert.equal(isShareableArticle({ article_type: 'monthly-summary' }), false)
 })
+
+test('the LinkedIn button opens the LocReport company page composer', () => {
+  const { LINKEDIN_COMPANY_SHARE_URL } = load('lib/xShare.ts')
+  assert.match(LINKEDIN_COMPANY_SHARE_URL, /^https:\/\/www\.linkedin\.com\/company\/locreport\/admin\//)
+})

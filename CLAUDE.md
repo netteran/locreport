@@ -753,6 +753,11 @@ X's web intent (`x.com/intent/post?text=…`) in a new tab with the post prefill
 the first sentence of its excerpt (else its title) plus its canonical `https://locreport.com` link, a fact is its
 text as it is. Text is shortened at a word boundary to fit 280 characters, counting the link as 23. The editor
 reviews and presses Post on X; no API, no credentials stored, nothing recorded (owner's call over automated posting).
+Next to it, **Share to LinkedIn** (`components/ShareToLinkedInButton.tsx`) posts as the LocReport company page
+(linkedin.com/company/locreport). LinkedIn has no share URL that prefills text or picks a company page as the
+author, so the button copies the same post text (articles: summary sentence + link; facts: the fact) to the
+clipboard and opens the page's admin composer (`LINKEDIN_COMPANY_SHARE_URL` in `lib/xShare.ts`); the editor
+pastes and posts. Requires being a LocReport page admin on the signed-in LinkedIn account.
 
 **Publishing to X via the API is a separate, dormant feature.** `/api/tweet-facts` and `facts.tweeted_at` exist and
 look complete, but nothing has ever called the route — there is no workflow, no Vercel cron and no admin
