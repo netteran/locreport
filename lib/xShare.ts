@@ -55,10 +55,9 @@ export function xIntentUrl(text: string): string {
   return `https://x.com/intent/post?text=${encodeURIComponent(text)}`
 }
 
-/** Analyses and briefs can be shared; monthly reports are left out. */
+/** Every published type can be shared: briefs, analyses and monthly reports. */
 export function isShareableArticle(article: Pick<PostReference, 'content_type' | 'article_type'>): boolean {
-  const type = getContentType(article)
-  return type === 'analysis' || type === 'brief'
+  return Boolean(getContentType(article))
 }
 
 // LinkedIn has no share URL that prefills text or picks a company page as the author, so the

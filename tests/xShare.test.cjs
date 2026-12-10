@@ -40,11 +40,11 @@ test('a long fact is cut at a word so the X post fits 280 with links as 23 and t
   assert.ok(factShareText({ id: 'x', content: 'word '.repeat(100).trim() }, null).startsWith('word '.repeat(99) + 'word\n'))
 })
 
-test('the intent URL encodes the text and only analyses and briefs are shareable', () => {
+test('the intent URL encodes the text and every published type is shareable', () => {
   assert.equal(xIntentUrl('a & b #c'), 'https://x.com/intent/post?text=a%20%26%20b%20%23c')
   assert.equal(isShareableArticle({ content_type: 'brief' }), true)
   assert.equal(isShareableArticle({ content_type: 'analysis' }), true)
-  assert.equal(isShareableArticle({ article_type: 'monthly-summary' }), false)
+  assert.equal(isShareableArticle({ article_type: 'monthly-summary' }), true)
 })
 
 test('the LinkedIn button opens the LocReport company page composer', () => {
