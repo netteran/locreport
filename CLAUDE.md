@@ -206,7 +206,7 @@ Several tools and other sections use co-located client components:
 
 | Path | Purpose |
 |---|---|
-| `/admin` | Dashboard: stats banner + a compact action list (`.admin-actions` in `style.css`). Each row is title + controls; the long description collapses behind the title toggle, while confirmation panels and result messages always render inline. Actions: ingest, embeddings backfill, monthly report, digest send (weekly, with a recipient dropdown — All subscribers or one address — a **View sample** button opening `/api/digest/preview` and a **Past sends →** link to `/admin/digest-history`), Fact Flow backfill (one slug, or **Backfill all** to walk every article still missing its fact), market quotes, LLM pricing |
+| `/admin` | Dashboard: stats banner + a compact action list (`.admin-actions` in `style.css`). Each row is title + controls; the long description collapses behind the title toggle, while confirmation panels and result messages always render inline. Actions: ingest, embeddings backfill, monthly report, digest send (weekly, with a recipient dropdown — All subscribers or one address — a **View sample** button opening `/api/digest/preview` and a **Past sends →** link to `/admin/digest-history`), Fact Flow backfill (one slug, or **Backfill all** to walk every article still missing its fact), market quotes, LLM pricing. Below them, **Fresh to share** (`app/(public)/admin/FreshToShare.tsx`, 2026-12-10): four columns (Facts, Briefs, Analysis, Reports) of the latest 6 published items, each with the compact X / LinkedIn share pills. The old grid of area link cards was removed (the admin nav already links every area) |
 | `/admin/articles` | Article list management. Checkbox per row + select-all for bulk delete; every delete (single or bulk, and `DELETE /api/articles/[id]`) goes through `lib/deleteArticles.ts`, which deletes the articles' Fact Flow facts with them |
 | `/admin/articles/[id]` | Edit individual article |
 | `/admin/reports` | Report lead images. Annual reports (static pages, no `articles` row) get an inline `ImageDropzone` + alt text saved via `/api/reports/image`; monthly reports are listed with their current thumbnail and an **Add/Change image** link to `/admin/articles/[id]` |
@@ -747,8 +747,9 @@ as plain text. The original publisher is credited by the separate **Source** lin
 facts into one-sentence pages of their own (thin content competing with the articles). `/fact-flow`
 carries `CollectionPage` + `ItemList` JSON-LD of the linked articles.
 
-**Share to X (manual, 2026-12-10).** `/admin/articles` (analyses and briefs, not monthly reports) and
-`/admin/fact-flow` (published facts) carry a **Share to X** button (`components/ShareToXButton.tsx`). It opens
+**Share to X (manual, 2026-12-10).** The `/admin` Fresh to share panel, `/admin/articles` (briefs, analyses and
+monthly reports) and `/admin/fact-flow` (published facts) carry a **Share to X** button (`components/ShareToXButton.tsx`; both buttons render as compact icon pills via
+`components/ShareActions.tsx`, styled `.share-pill` in `admin.css`). It opens
 X's web intent (`x.com/intent/post?text=…`) in a new tab with the post prefilled by `lib/xShare.ts`: an article is
 the first sentence of its excerpt (else its title) plus its canonical `https://locreport.com` link, a fact is its
 text as it is. Text is shortened at a word boundary to fit 280 characters, counting the link as 23. The editor

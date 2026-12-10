@@ -132,11 +132,6 @@
   .admin-workflow__links { flex-direction:row; flex-wrap:wrap; }
 }
 .admin-subnav { margin:-12px 0 24px; }
-.admin-area-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:24px; }
-.admin-area-card { display:flex; flex-direction:column; gap:5px; padding:18px; border:1px solid var(--border); border-radius:9px; }
-.admin-area-card strong { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:14px; }.admin-area-card > span { font-size:12px; color:var(--muted); }
-.admin-area-card strong svg { flex-shrink:0; color:var(--muted); }
-.admin-area-card:hover { border-color:var(--accent); }
 /* Directory editor */
 .admin-directory-heading {
   display: flex;
@@ -331,9 +326,7 @@
 .admin-weekly-form textarea { min-height:520px; resize:vertical; font:13px/1.7 var(--font-mono); }
 .admin-weekly-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 @media(max-width:700px) {
-  .admin-area-grid { grid-template-columns:1fr 1fr; }
 }
-@media(max-width:420px) { .admin-area-grid { grid-template-columns:1fr; } }
 
 .admin-keywords-value { display:block; width:92px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .admin-briefing-list { padding-left:20px; list-style:disc; }
@@ -343,3 +336,45 @@
    a framed reading column, with the reader display face. */
 .admin-shell .article-preview { padding: clamp(18px, 4vw, 40px); border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
 .admin-shell .article-preview .post-content { --font-display: 'Manrope', var(--font-body); max-width: 700px; margin: 0 auto; }
+
+/* Share buttons: compact X / LinkedIn pills (components/ShareToXButton, ShareToLinkedInButton). */
+.share-actions { display:inline-flex; align-items:center; gap:4px; flex-shrink:0; }
+.share-pill { display:inline-flex; align-items:center; gap:4px; height:24px; padding:0 8px; border:1px solid var(--border);
+  border-radius:999px; background:var(--surface); color:var(--muted) !important; font-size:11px; font-weight:600; line-height:1;
+  text-decoration:none !important; white-space:nowrap; transition:color .15s, border-color .15s, background .15s; }
+.share-pill svg { flex-shrink:0; }
+.share-pill:hover, .share-pill:focus-visible { color:var(--text) !important; border-color:var(--text); }
+.share-pill[aria-label^="Share to LinkedIn"]:hover, .share-pill[aria-label^="Share to LinkedIn"]:focus-visible { color:#0a66c2 !important; border-color:#0a66c2; }
+.share-pill[data-state="copied"] { color:#0a66c2 !important; border-color:#0a66c2; background:color-mix(in srgb, #0a66c2 8%, var(--surface)); }
+.share-pill[data-state="failed"] { color:#dc2626 !important; border-color:#dc2626; }
+
+/* Dashboard: Fresh to share (app/(public)/admin/FreshToShare.tsx). */
+.fresh-share { margin-top:32px; }
+.fresh-share__head { display:flex; align-items:baseline; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:12px; }
+.fresh-share__head h2 { margin:0; }
+.fresh-share__head p { margin:0; font-size:12px; color:var(--muted); }
+.fresh-share__grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border:1px solid var(--border); border-radius:10px; background:var(--surface); overflow:hidden; }
+.fresh-share__col { padding:14px 14px 6px; min-width:0; }
+.fresh-share__col + .fresh-share__col { border-left:1px solid var(--border); }
+.fresh-share__col-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:4px; }
+.fresh-share__col-head h3 { margin:0; font-family:var(--font-mono); font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+.fresh-share__col-head a { font-size:11px; color:var(--muted) !important; text-decoration:none !important; }
+.fresh-share__col-head a:hover { color:var(--accent) !important; }
+.fresh-share ol { list-style:none; margin:0; padding:0; }
+.fresh-share li { padding:10px 0; border-top:1px solid var(--hairline, var(--border)); }
+.fresh-share li:first-child { border-top:0; }
+.fresh-share__title { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;
+  font-size:13px; line-height:1.4; color:var(--text) !important; text-decoration:none !important; }
+.fresh-share__title:hover { color:var(--accent) !important; }
+.fresh-share__meta { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:7px; }
+.fresh-share__meta time { font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.fresh-share__empty { font-size:12px; color:var(--muted); padding:10px 0; }
+@media (max-width:1100px) {
+  .fresh-share__grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .fresh-share__col:nth-child(3) { border-left:0; }
+  .fresh-share__col:nth-child(n+3) { border-top:1px solid var(--border); }
+}
+@media (max-width:640px) {
+  .fresh-share__grid { grid-template-columns:1fr; }
+  .fresh-share__col + .fresh-share__col { border-left:0; border-top:1px solid var(--border); }
+}
