@@ -47,7 +47,14 @@ test('the intent URL encodes the text and every published type is shareable', ()
   assert.equal(isShareableArticle({ article_type: 'monthly-summary' }), true)
 })
 
-test('the LinkedIn button opens the LocReport company page composer', () => {
-  const { LINKEDIN_COMPANY_SHARE_URL } = load('lib/xShare.ts')
-  assert.match(LINKEDIN_COMPANY_SHARE_URL, /^https:\/\/www\.linkedin\.com\/company\/locreport\/admin\//)
+test('the LinkedIn button opens the composer by numeric id, else the public page', () => {
+  const { linkedinCompanyShareUrl, LINKEDIN_COMPANY_PAGE_URL } = load('lib/xShare.ts')
+  assert.equal(
+    linkedinCompanyShareUrl('12345678'),
+    'https://www.linkedin.com/company/12345678/admin/page-posts/published/?share=true',
+  )
+  assert.equal(linkedinCompanyShareUrl(undefined), 'https://www.linkedin.com/company/locreport/')
+  assert.equal(linkedinCompanyShareUrl(''), LINKEDIN_COMPANY_PAGE_URL)
+  // The slug admin path redirects to /company/unavailable/, so a non-numeric value never builds one.
+  assert.equal(linkedinCompanyShareUrl('locreport'), LINKEDIN_COMPANY_PAGE_URL)
 })

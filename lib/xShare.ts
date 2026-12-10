@@ -61,6 +61,20 @@ export function isShareableArticle(article: Pick<PostReference, 'content_type' |
 }
 
 // LinkedIn has no share URL that prefills text or picks a company page as the author, so the
-// LinkedIn button copies the post text and opens the LocReport page's admin composer; the
-// editor pastes the text there. The pasted locreport.com link brings LinkedIn's link preview.
-export const LINKEDIN_COMPANY_SHARE_URL = 'https://www.linkedin.com/company/locreport/admin/page-posts/published/?share=true'
+// LinkedIn button copies the post text and opens the LocReport page; the editor pastes it into
+// a post there. The pasted locreport.com link brings LinkedIn's link preview.
+//
+// LinkedIn's admin URLs only work with the page's numeric id: the slug form
+// (/company/locreport/admin/…) redirects to /company/unavailable/ (seen 2026-12-10). With the id
+// set (NEXT_PUBLIC_LINKEDIN_COMPANY_ID, digits only) the button opens the admin post composer;
+// without it, the public page, where a page admin starts a post from the admin view.
+export const LINKEDIN_COMPANY_PAGE_URL = 'https://www.linkedin.com/company/locreport/'
+
+export function linkedinCompanyShareUrl(companyId: string | undefined): string {
+  const id = (companyId ?? '').trim()
+  return /^\d+$/.test(id)
+    ? `https://www.linkedin.com/company/${id}/admin/page-posts/published/?share=true`
+    : LINKEDIN_COMPANY_PAGE_URL
+}
+
+export const LINKEDIN_COMPANY_SHARE_URL = linkedinCompanyShareUrl(process.env.NEXT_PUBLIC_LINKEDIN_COMPANY_ID)
