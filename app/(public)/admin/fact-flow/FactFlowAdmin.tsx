@@ -584,8 +584,8 @@ export function FactFlowAdmin({ initialFacts }: { initialFacts: Fact[] }) {
                     )}
                     {fact.status === 'published' && (
                       <>
-                        <ShareToXButton text={factShareText(fact.content)} className="border rounded px-2 py-1" style={{ color: 'inherit' }} />
-                        <ShareToLinkedInButton text={fact.content} className="border rounded px-2 py-1" style={{ color: 'inherit' }} />
+                        <ShareToXButton text={factShareText(fact)} className="border rounded px-2 py-1" style={{ color: 'inherit' }} />
+                        <ShareToLinkedInButton text={factShareText(fact, null)} className="border rounded px-2 py-1" style={{ color: 'inherit' }} />
                       </>
                     )}
                     {fact.status === 'published' && (

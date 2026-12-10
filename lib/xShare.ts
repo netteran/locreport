@@ -28,9 +28,27 @@ export function articleShareText(article: PostReference & { title: string; excer
   return `${clampForX(summary, X_POST_LIMIT - X_LINK_LENGTH - 1)} ${url}`
 }
 
-/** A fact is posted as it is, shortened only if it would not fit. */
-export function factShareText(content: string): string {
-  return clampForX(content, X_POST_LIMIT)
+export const FACT_FLOW_URL = `${SITE}/fact-flow`
+
+/** The fact's permalink: its anchor on /fact-flow (each entry is <article id={fact.id}>). */
+export function factPermalink(id: string): string {
+  return `${FACT_FLOW_URL}#${encodeURIComponent(id)}`
+}
+
+function factFooter(id: string): string {
+  return `\n\n🔗 ${factPermalink(id)}\nMore facts on Fact Flow: ${FACT_FLOW_URL}`
+}
+
+/**
+ * A fact post: the fact as it is, then its permalink and the Fact Flow page.
+ * For X the fact is shortened at a word if needed: each link counts 23 and the 🔗 emoji 2.
+ */
+export function factShareText(fact: { id: string; content: string }, limit: number | null = X_POST_LIMIT): string {
+  const footer = factFooter(fact.id)
+  const text = fact.content.replace(/\s+/g, ' ').trim()
+  if (limit === null) return text + footer
+  const footerLength = [...footer.replace(/https?:\/\/\S+/g, 'x'.repeat(X_LINK_LENGTH))].length + 1 // 🔗 weighs 2
+  return clampForX(text, limit - footerLength) + footer
 }
 
 export function xIntentUrl(text: string): string {
