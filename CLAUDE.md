@@ -757,8 +757,11 @@ reviews and presses Post on X; no API, no credentials stored, nothing recorded (
 Next to it, **Share to LinkedIn** (`components/ShareToLinkedInButton.tsx`) posts as the LocReport company page
 (linkedin.com/company/locreport). LinkedIn has no share URL that prefills text or picks a company page as the
 author, so the button copies the same post text (articles: summary sentence + link; facts: the fact) to the
-clipboard and opens the page's admin composer (`LINKEDIN_COMPANY_SHARE_URL` in `lib/xShare.ts`); the editor
-pastes and posts. Requires being a LocReport page admin on the signed-in LinkedIn account.
+clipboard and opens the page (`LINKEDIN_COMPANY_SHARE_URL` in `lib/xShare.ts`); the editor pastes and posts.
+Requires being a LocReport page admin on the signed-in LinkedIn account. LinkedIn admin URLs need the page's
+**numeric id**: the slug form `/company/locreport/admin/…` lands on `/company/unavailable/` (2026-12-10). Set
+`NEXT_PUBLIC_LINKEDIN_COMPANY_ID` (digits, inlined at build) and the button opens the admin post composer;
+unset, it opens the public page, where the admin starts a post from the admin view.
 
 **Publishing to X via the API is a separate, dormant feature.** `/api/tweet-facts` and `facts.tweeted_at` exist and
 look complete, but nothing has ever called the route — there is no workflow, no Vercel cron and no admin
@@ -1024,6 +1027,7 @@ CRON_SECRET                   — Secret to authenticate cron requests
 GEMINI_API_KEY                — Google AI Studio key; podcast sources only (lib/gemini.ts)
 GITHUB_WORKFLOW_TOKEN         — Optional. GitHub token with Actions read+write on the repo; lets the /admin Ingest buttons run on GitHub
 GITHUB_WORKFLOW_REPO / GITHUB_WORKFLOW_REF — Optional overrides (default netteran/locreport, main)
+NEXT_PUBLIC_LINKEDIN_COMPANY_ID — Optional. LocReport's numeric LinkedIn page id; makes Share to LinkedIn open the admin composer
 DIGEST_FROM_EMAIL             — Optional digest sender (falls back to Resend onboarding address until locreport.com is verified in Resend)
 ```
 
