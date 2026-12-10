@@ -5,8 +5,11 @@ import Link from 'next/link'
 import { Article } from '@/lib/types'
 import { DeleteButton } from './DeleteButton'
 import { deleteArticles } from './actions'
+import { ShareToXButton } from '@/components/ShareToXButton'
+import { ShareToLinkedInButton } from '@/components/ShareToLinkedInButton'
+import { articleShareText, isShareableArticle } from '@/lib/xShare'
 
-type Row = Pick<Article, 'id' | 'title' | 'slug' | 'published_at' | 'article_type' | 'publisher'>
+type Row = Pick<Article, 'id' | 'title' | 'slug' | 'excerpt' | 'published_at' | 'article_type' | 'content_type' | 'content_slug' | 'publisher'>
 
 export function ArticleList({ articles }: { articles: Row[] }) {
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -115,6 +118,20 @@ export function ArticleList({ articles }: { articles: Row[] }) {
             </span>
           </label>
           <div className="flex items-center gap-2 shrink-0">
+            {isShareableArticle(a) && (
+              <ShareToXButton
+                text={articleShareText(a)}
+                className="text-sm px-3 py-1 rounded-lg transition-colors"
+                style={{ background: 'var(--bg-secondary)', color: 'var(--muted)', border: '1px solid var(--border)' }}
+              />
+            )}
+            {isShareableArticle(a) && (
+              <ShareToLinkedInButton
+                text={articleShareText(a)}
+                className="text-sm px-3 py-1 rounded-lg transition-colors"
+                style={{ background: 'var(--bg-secondary)', color: 'var(--muted)', border: '1px solid var(--border)' }}
+              />
+            )}
             <Link
               href={a.article_type === 'monthly-summary' ? `/admin/monthly/articles/${a.id}` : `/admin/articles/${a.id}`}
               className="text-sm px-3 py-1 rounded-lg transition-colors"

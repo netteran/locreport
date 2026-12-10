@@ -2,6 +2,9 @@
 
 import { useState, type ReactNode } from 'react'
 import type { AdminFact as Fact } from '@/lib/adminFacts'
+import { ShareToXButton } from '@/components/ShareToXButton'
+import { ShareToLinkedInButton } from '@/components/ShareToLinkedInButton'
+import { factShareText } from '@/lib/xShare'
 
 function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime()
@@ -578,6 +581,12 @@ export function FactFlowAdmin({ initialFacts }: { initialFacts: Fact[] }) {
                       >
                         Reject
                       </button>
+                    )}
+                    {fact.status === 'published' && (
+                      <>
+                        <ShareToXButton text={factShareText(fact.content)} className="border rounded px-2 py-1" style={{ color: 'inherit' }} />
+                        <ShareToLinkedInButton text={fact.content} className="border rounded px-2 py-1" style={{ color: 'inherit' }} />
+                      </>
                     )}
                     {fact.status === 'published' && (
                       <button
