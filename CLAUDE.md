@@ -747,7 +747,14 @@ as plain text. The original publisher is credited by the separate **Source** lin
 facts into one-sentence pages of their own (thin content competing with the articles). `/fact-flow`
 carries `CollectionPage` + `ItemList` JSON-LD of the linked articles.
 
-**Publishing to X is a separate, dormant feature.** `/api/tweet-facts` and `facts.tweeted_at` exist and
+**Share to X (manual, 2026-12-10).** `/admin/articles` (analyses and briefs, not monthly reports) and
+`/admin/fact-flow` (published facts) carry a **Share to X** button (`components/ShareToXButton.tsx`). It opens
+X's web intent (`x.com/intent/post?text=…`) in a new tab with the post prefilled by `lib/xShare.ts`: an article is
+the first sentence of its excerpt (else its title) plus its canonical `https://locreport.com` link, a fact is its
+text as it is. Text is shortened at a word boundary to fit 280 characters, counting the link as 23. The editor
+reviews and presses Post on X; no API, no credentials stored, nothing recorded (owner's call over automated posting).
+
+**Publishing to X via the API is a separate, dormant feature.** `/api/tweet-facts` and `facts.tweeted_at` exist and
 look complete, but nothing has ever called the route — there is no workflow, no Vercel cron and no admin
 button, and it accepts only `Bearer $CRON_SECRET`, so there is no manual path either. It has posted 0
 tweets. Wiring it up means adding a workflow under `.github/workflows/` (not a Vercel cron — see

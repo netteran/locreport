@@ -1,0 +1,44 @@
+// Prefilled "Share to X" posts for the admin. Nothing here talks to the X API
+// or stores credentials: the button opens X's web intent in a new tab, the
+// editor reviews the text there and presses Post themselves (owner's call,
+// 2026-12-10, chosen over automated API posting).
+import { articleHref, getContentType, type PostReference } from './contentTaxonomy'
+import { splitSentences } from './utils'
+
+export const X_POST_LIMIT = 280
+/** X counts every link as 23 characters, whatever its real length (t.co wrapping). */
+export const X_LINK_LENGTH = 23
+const SITE = 'https://locreport.com'
+
+/** Shorten to at most `max` characters, at a word boundary, ending in an ellipsis. */
+export function clampForX(text: string, max: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim()
+  if ([...clean].length <= max) return clean
+  const chars = [...clean].slice(0, max - 1).join('')
+  const cut = chars.lastIndexOf(' ')
+  return `${(cut > max * 0.6 ? chars.slice(0, cut) : chars).replace(/[\s,;:.–—-]+$/, '')}…`
+}
+
+/** First sentence of the summary (falls back to the title), plus the article's locreport.com link. */
+export function articleShareText(article: PostReference & { title: string; excerpt?: string | null }): string {
+  const excerpt = article.excerpt?.replace(/\s+/g, ' ').trim() || ''
+  const summary = splitSentences(excerpt)[0] || excerpt || article.title
+  const url = `${SITE}${articleHref(article)}`
+  // One space between summary and link.
+  return `${clampForX(summary, X_POST_LIMIT - X_LINK_LENGTH - 1)} ${url}`
+}
+
+/** A fact is posted as it is, shortened only if it would not fit. */
+export function factShareText(content: string): string {
+  return clampForX(content, X_POST_LIMIT)
+}
+
+export function xIntentUrl(text: string): string {
+  return `https://x.com/intent/post?text=${encodeURIComponent(text)}`
+}
+
+/** Analyses and briefs can be shared; monthly reports are left out. */
+export function isShareableArticle(article: Pick<PostReference, 'content_type' | 'article_type'>): boolean {
+  const type = getContentType(article)
+  return type === 'analysis' || type === 'brief'
+}

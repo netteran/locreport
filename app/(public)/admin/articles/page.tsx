@@ -8,7 +8,7 @@ export default async function AdminArticlesPage() {
   const supabase = createServiceClient()
   const { data: articles } = await supabase
     .from('articles')
-    .select('id, title, slug, published_at, article_type, publisher')
+    .select('id, title, slug, excerpt, published_at, article_type, content_type, content_slug, publisher')
     .order('published_at', { ascending: false })
 
   return (
