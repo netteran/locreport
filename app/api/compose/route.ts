@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { getOpenAI } from '@/lib/openai'
-import { DEFAULT_EXTRACTOR_PROMPT, DEFAULT_INDUSTRY_PROMPT, CITATION_STYLE_GUIDANCE, todayLine } from '@/lib/prompts'
+import { DEFAULT_EXTRACTOR_PROMPT, DEFAULT_INDUSTRY_PROMPT, EDITORIAL_STYLE_GUIDANCE, todayLine } from '@/lib/prompts'
 import { classifyArticle } from '@/lib/classify'
 import { isContentType } from '@/lib/contentTaxonomy'
 import { BRIEF_PROTOCOL, ANALYSIS_PROTOCOL, ensureBriefSourcing } from '@/lib/editorialProtocol'
@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
       ? `${basePrompt}\n\nADDITIONAL INSTRUCTIONS:\n${extraPrompt}`
       : basePrompt
     const format = contentType === 'brief' ? BRIEF_PROTOCOL : ANALYSIS_PROTOCOL
-    const systemPrompt = `${editorialPrompt}\n\n${CITATION_STYLE_GUIDANCE}\n\nFollow this editorial format: ${format}`
+    const systemPrompt = `${editorialPrompt}\n\n${EDITORIAL_STYLE_GUIDANCE}\n\nFollow this editorial format: ${format}`
 
     const sources = [
       sourceUrl ? { url: sourceUrl, name: sourceName?.trim() || null } : null,

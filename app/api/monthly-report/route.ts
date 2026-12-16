@@ -3,7 +3,7 @@ import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { getOpenAI } from '@/lib/openai'
 import { monthlyReportTitle } from '@/lib/briefingDisplay'
 import { slugify, uniqueSlug } from '@/lib/slugify'
-import { DEFAULT_MONTHLY_PROMPT, CITATION_STYLE_GUIDANCE } from '@/lib/prompts'
+import { DEFAULT_MONTHLY_PROMPT, CITATION_STYLE_GUIDANCE, EDITORIAL_STYLE_GUIDANCE } from '@/lib/prompts'
 import { unclearCitations, citationWordingRepair, sameCitationDestinations } from '@/lib/citationStyle'
 import { loadMonthlyEvidence, monthlyPeriod, reportPeriod, validateBriefing, BriefingCitationError } from '@/lib/monthlyBriefing'
 
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
     if (settingError) throw new Error(settingError.message)
     const systemPrompt = `${setting?.value || DEFAULT_MONTHLY_PROMPT}\nCoverage override: the requested reporting period is ${period.startDay} through ${period.endDay}, inclusive (Europe/Warsaw). Apply all monthly guidance to this exact period. Use “${title}” as the only Markdown H1. Open the report with a sentence explaining the most important development and why it matters. ${period.fullMonth ? '' : 'This is a partial or custom period, not a full calendar month. Include the exact dates in the title and do not imply full-month coverage.'}`
     const messages: { role: 'system' | 'user' | 'assistant'; content: string }[] = [
-      { role: 'system', content: `${systemPrompt}\n\n${CITATION_STYLE_GUIDANCE}` },
+      { role: 'system', content: `${systemPrompt}\n\n${EDITORIAL_STYLE_GUIDANCE}` },
       { role: 'user', content: `Create an industry briefing covering ${period.label}.
 The selected dates are ${period.startDay} through ${period.endDay}, inclusive, in Europe/Warsaw. Limit current developments to this period; do not present a partial period as a complete month. Include the exact coverage dates in the title for partial periods, even if the house prompt requests a monthly title.
 Use the wider evidence pool, not an article-by-article recap. Compare expectations only with the supplied prior briefing.
