@@ -1356,6 +1356,12 @@ Pro upgrade.
 ### Modify LLM prompts
 - Runtime editing: `/admin/prompts` UI → stored in `settings` table
 - Code default: `lib/prompts.ts` → `DEFAULT_INDUSTRY_PROMPT` / `DEFAULT_EXTRACTOR_PROMPT`
+- **Plain-prose rules (2026-12-16, owner's call).** `NATURAL_PROSE_GUIDANCE` in `lib/prompts.ts` condenses Wikipedia's
+  "Signs of AI writing" (banned puffery words, "serves as" for "is", inflated significance, trailing "-ing" commentary,
+  vague attribution, "not X but Y", reflexive threes, summary endings, bold inline headers, heavy em dashes). It rides in
+  `EDITORIAL_STYLE_GUIDANCE` with the citation wording and is appended at call time to every article writer (compose,
+  re-run, source-based compositions, monthly briefing, podcast write-up), so it covers saved `/admin/prompts` versions
+  in the same single call. Edit it in code, not in the DB, and don't add it to a saved prompt as well (it would repeat).
 
 ### Change the design system
 - Color/typography tokens: `assets/css/style.css`
