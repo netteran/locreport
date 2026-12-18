@@ -523,7 +523,7 @@ RLS enabled with no policies — service-role access only. Same for `digest_send
 
 **The digest is weekly-only.** The `frequency` column and the daily cadence were removed on
 2026-09-14 (`supabase/migrations/20260914_weekly_digest_prefs.sql`); do not reintroduce a per-subscriber
-cadence without also restoring the second `digest.yml` schedule pair and its DST guard entries.
+cadence. Since 2026-12-18 the weekly send has no schedule at all: the owner sends it by hand from `/admin`.
 
 **One issue for everyone (owner's call, 2026-09-25).** Per-subscriber preferences were removed: the
 signal picker, the week-in-brief toggle and the impact floor made issues silently diverge — on 2026-09-25 a
@@ -1212,14 +1212,14 @@ has no `crons` key** — Vercel only builds and serves:
 | Schedule | Trigger | Purpose |
 |---|---|---|
 | Workdays (Mon–Fri) 10am, 1pm and 5pm Warsaw time | GitHub Actions `ingest.yml` | Three steps per run: POST `/api/scraped-sources/run` to regenerate every scrape source, POST `/api/ingest`, then POST `/api/podcasts/auto` in a loop for podcasts with Auto ticked (non-blocking). Three runs a day, each scheduled at both DST offsets (`0 8/9,11/12,15/16 * * 1-5` UTC) with a runtime guard picking the live one. Later steps process candidates, match them against editor topics (`/api/research/process` `{stage:'topics'}`, non-blocking) and refresh suggested articles |
-| Fridays 1pm Central European time | GitHub Actions `digest.yml` | POST `/api/digest/send` — the only digest run; there is no daily cadence |
+| Manual only | `/admin` send button (or `workflow_dispatch` on `digest.yml`) | POST `/api/digest/send`. **No schedule since 2026-12-18 (owner's call): the owner sends every issue of The Weekly by hand.** Don't add a cron back without being asked. The workflow was also disabled in GitHub that day; re-enable it there to use its Run workflow button |
 | `0 6,9,12,14,16 * * 1-5` Europe/Warsaw | **GitLab CI** (external `aparasion/rss-generator`, outside this repo) | Regenerates `https://aparasion.gitlab.io/rss-generator/rss/DeepL-Press-Releases.xml` — the one remaining feed not yet served by the embedded generator. Not part of the GitHub→Vercel setup; from ingest's side it is an ordinary feed URL |
 | On-demand | `workflow_dispatch` on both GitHub workflows | Manual trigger from GitHub Actions UI |
 | On-demand | `/admin` dashboard | Ingest (which refreshes the generated feeds first when it runs on GitHub) and the weekly digest (dry-run preview, then confirm to send) have manual buttons. The feed generator's own run buttons live only on `/admin/scraped-feeds` (dashboard row removed 2026-12-01 as redundant) |
 
-GitHub Actions cron is UTC-only and ignores DST, so both `digest.yml` and `ingest.yml` schedule **both** possible UTC offsets for each target local time (e.g. `0 11 * * 5` and `0 12 * * 5` for 1pm Friday) and a runtime guard decides which firing is live — the other is a no-op. This keeps each run pinned to local wall-clock time year-round instead of drifting an hour across the DST boundary.
+GitHub Actions cron is UTC-only and ignores DST, so `ingest.yml` schedules **both** possible UTC offsets for each target local time (e.g. `0 11 * * 5` and `0 12 * * 5` for 1pm Friday) and a runtime guard decides which firing is live — the other is a no-op. This keeps each run pinned to local wall-clock time year-round instead of drifting an hour across the DST boundary.
 
-The guard matches on the **current UTC offset** of the target zone (`TZ=... date +%z`, compared against the offset each cron entry was written for, keyed off `github.event.schedule`) rather than on the local hour. Actions can delay a scheduled run by hours under load, and a late-firing run would read the wrong local hour and skip every single time; the offset only flips twice a year, so a delayed run still resolves correctly. `workflow_dispatch` bypasses the guard entirely. `digest.yml` reads `Europe/Berlin` and `ingest.yml` reads `Europe/Warsaw` — the same CET/CEST offsets, so the two agree.
+The guard matches on the **current UTC offset** of the target zone (`TZ=... date +%z`, compared against the offset each cron entry was written for, keyed off `github.event.schedule`) rather than on the local hour. Actions can delay a scheduled run by hours under load, and a late-firing run would read the wrong local hour and skip every single time; the offset only flips twice a year, so a delayed run still resolves correctly. `workflow_dispatch` bypasses the guard entirely. `ingest.yml` reads `Europe/Warsaw`.
 
 The feed generator needs no schedule of its own — it is a step inside `ingest.yml`, so it inherits that workflow's timing and DST guard.
 
