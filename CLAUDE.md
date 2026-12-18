@@ -1028,7 +1028,7 @@ GEMINI_API_KEY                — Google AI Studio key; podcast sources only (li
 GITHUB_WORKFLOW_TOKEN         — Optional. GitHub token with Actions read+write on the repo; lets the /admin Ingest buttons run on GitHub
 GITHUB_WORKFLOW_REPO / GITHUB_WORKFLOW_REF — Optional overrides (default netteran/locreport, main)
 NEXT_PUBLIC_LINKEDIN_COMPANY_ID — Optional. LocReport's numeric LinkedIn page id; makes Share to LinkedIn open the admin composer
-DIGEST_FROM_EMAIL             — Optional digest sender (falls back to Resend onboarding address until locreport.com is verified in Resend)
+DIGEST_FROM_EMAIL             — Optional digest sender (falls back to Resend onboarding address until locreport.com is verified in Resend). A bare address gets the display name "LocReport Weekly" (`digestFrom()` in lib/email/send.ts); a "Name <addr>" value is used as is
 ```
 
 ---
