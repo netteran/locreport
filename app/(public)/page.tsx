@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { ContentFeed } from '@/components/ContentFeed'
-import { loadContentFeed } from '@/lib/contentFeed'
+import { loadContentFeed, loadLeadPosts } from '@/lib/contentFeed'
 import { SITE_URL } from '@/lib/seo'
 import { createPublicClient } from '@/lib/supabase/server'
 import { loadPublishedFacts, httpUrl, factMainLink, sourceLinkRel } from '@/lib/publicFacts'
@@ -33,8 +33,9 @@ export default async function HomePage() {
 
   // Independent queries — run concurrently instead of paying for each
   // round trip in sequence.
-  const [initial, latestFacts, { data: latestReport }] = await Promise.all([
+  const [initial, leads, latestFacts, { data: latestReport }] = await Promise.all([
     loadContentFeed(1),
+    loadLeadPosts(),
     loadPublishedFacts(supabase, 3),
     withOptionalBriefingCoverage(coverageColumns => supabase
       .from('articles')
@@ -53,7 +54,7 @@ export default async function HomePage() {
       {/* Next's metadata resolver drops the final slash for the root URL. */}
       <link rel="canonical" href={`${SITE_URL}/`} />
       <div className="editorial-home__inner">
-        <ContentFeed initial={initial} companion={(
+        <ContentFeed initial={initial} leads={leads} companion={(
           <section className="editorial-home__fact-flow" aria-labelledby="home-fact-flow">
             <div className="editorial-home__fact-flow-heading">
               <h2 id="home-fact-flow">Fact Flow</h2>
