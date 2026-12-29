@@ -104,7 +104,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       # Regenerate the scraped feeds first, so /api/feeds/<name> serves fresh XML
       # by the time ingest reads it moments later. The route reports per-source
-      # failures in its JSON body. Mark partial failures red while the explicit
+      # failures in its JSON body. Mark new failures red while the explicit
       # conditions below still collect other feeds and process saved research.
       - name: Refresh generated feeds
         if: steps.dst.outputs.proceed == 'true' && env.SOURCES == ''
@@ -129,7 +129,12 @@ jobs:
               echo "::warning::Generated feeds returned 0 items (empty feed, no error): $EMPTY"
             fi
           fi
-          if [ "$FAILED" -gt 0 ]; then
+          # A site that refuses our server (HTTP 403) stays blocked run after run, so it
+          # is a warning: a red run then means something new. All feeds failing is red.
+          BLOCKED="$(printf '%s' "$RESPONSE" | jq -r '[(.results // [])[] | select(.status=="error" and ((.error // "") | startswith("HTTP 403"))) | .name] | join(", ")')"
+          BROKEN="$(printf '%s' "$RESPONSE" | jq '[(.results // [])[] | select(.status=="error" and ((.error // "") | startswith("HTTP 403") | not))] | length')"
+          if [ -n "$BLOCKED" ]; then echo "::warning::Sites refusing our server (HTTP 403), previous feed kept: $BLOCKED"; fi
+          if [ "$FAILED" -gt 0 ] && { [ "$BROKEN" -gt 0 ] || [ "$(printf '%s' "$RESPONSE" | jq '.succeeded // 0')" -eq 0 ]; }; then
             echo "::error::$FAILED generated feed(s) failed; collection will still use available feeds."
             exit 1
           fi
@@ -142,12 +147,20 @@ jobs:
           if [ -n "${SOURCES:-}" ]; then TARGET="$TARGET?sources=$SOURCES"; fi
           RESPONSE="$(scripts/automation-call.sh "$TARGET")" || exit 1
           echo "$RESPONSE"
-          ERROR_COUNT="$(printf '%s' "$RESPONSE" | jq '(.errors // []) | length')"
+          # Same rule as the feeds above: sites that refuse our server are a warning,
+          # unless no source could be read at all.
+          BLOCKED="$(printf '%s' "$RESPONSE" | jq -r '[(.errors // [])[] | select(contains(": HTTP 403 — the site refuses server requests"))] | map(split(": HTTP 403")[0]) | join(", ")')"
+          ERROR_COUNT="$(printf '%s' "$RESPONSE" | jq '[(.errors // [])[] | select(contains(": HTTP 403 — the site refuses server requests") | not)] | length')"
+          READ_COUNT="$(printf '%s' "$RESPONSE" | jq '[(.source_results // [])[] | select(.status != "error")] | length')"
+          if [ -n "$BLOCKED" ]; then
+            echo "::warning::Sites refusing our server (HTTP 403), nothing collected from them: $BLOCKED"
+            if [ "$READ_COUNT" -eq 0 ]; then ERROR_COUNT="$(printf '%s' "$RESPONSE" | jq '.errors | length')"; fi
+          fi
           if [ "$ERROR_COUNT" -gt 0 ]; then
             echo "::error::$ERROR_COUNT collection error(s); inspect errors and source_results above. Saved research will still be processed."
             exit 1
           fi
-          if [ "$(printf '%s' "$RESPONSE" | jq -r '.complete == false')" = "true" ]; then
+          if [ "$(printf '%s' "$RESPONSE" | jq -r '.complete == false and (((.errors // []) | length) == 0 or any((.source_results // [])[]; .status == "deferred" or (.deferred // 0) > 0))')" = "true" ]; then
             echo "::warning::Some feed entries were deferred by the extraction limit; run collection again to continue."
           fi
       # Podcast sources with automatic collection enabled. Each call does ONE unit of
