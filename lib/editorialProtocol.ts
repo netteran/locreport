@@ -2,7 +2,7 @@ import { marked, type Token, type Tokens } from 'marked'
 import { type ContentType } from './contentTaxonomy'
 import { domainToPublisher } from './utils'
 
-export const BRIEF_PROTOCOL = 'Write 200–450 words about one development. Do not add a “Why this matters”, “Key takeaways” or similar bullet summary. End with *Sources: [Source Name](exact supplied URL)*.'
+export const BRIEF_PROTOCOL = 'Write about one development in at most 450 words. There is no minimum: two or three sentences are enough when that is all the news there is. Never pad with background, significance or restatement. Do not add a “Why this matters”, “Key takeaways” or similar bullet summary. End with *Sources: [Source Name](exact supplied URL)*.'
 export const ANALYSIS_PROTOCOL = 'Write at least 600 words. There is no upper limit: when the evidence and any requested length support it, write a long, complex analysis with as many sections as the argument needs. Connect the evidence, explain market implications, and cite named sources naturally in body paragraphs. Avoid a generic source list at the end. A references list is appropriate for official multi-page documents or PDFs only.'
 
 function sourceUrl(value: string | null | undefined): URL | null {
@@ -109,7 +109,9 @@ export function validateEditorialProtocol(type: ContentType, markdown: string, o
     // leaves out a closing Sources line when there is one.
     const tidy = tidyBriefSources(markdown)
     const count = words(closingSources(tidy)?.body ?? tidy)
-    if (count < 200 || count > 450) throw new Error(`Keep industry briefs between 200 and 450 words. This brief has ${count} words.`)
+    // No minimum (owner's call, 2026-12-29): a floor made the writer pad thin news.
+    if (count === 0) throw new Error('This brief has no text.')
+    if (count > 450) throw new Error(`Keep industry briefs to 450 words. This brief has ${count} words.`)
   }
 
   if (type === 'analysis') {

@@ -46,7 +46,10 @@ test('brief approval needs a source URL and the word range, not a footnote, open
   // Nor does it need a closing Sources line citing that source (owner's call, 2026-12-08).
   assert.doesNotThrow(() => validateEditorialProtocol('brief', brief.replace(footnote, footnote.slice(1)), original))
   assert.doesNotThrow(() => validateEditorialProtocol('brief', brief.replace(footnote, footnote.replace('edition=1', 'edition=2')), original))
-  assert.throws(() => validateEditorialProtocol('brief', [lead, footnote].join('\n\n'), original), /200 and 450 words/)
+  // Thin news may stay thin: there is no minimum length (2026-12-29).
+  assert.doesNotThrow(() => validateEditorialProtocol('brief', [lead, footnote].join('\n\n'), original))
+  assert.throws(() => validateEditorialProtocol('brief', 'word '.repeat(451), original), /450 words/)
+  assert.throws(() => validateEditorialProtocol('brief', '# Title only', original), /no text/)
   assert.equal(presentBrief(brief, original), brief)
 })
 

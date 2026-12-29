@@ -162,7 +162,7 @@ export function IngestButton({ label, sourceIds, requireConfirm, confirmMessage,
     return (
       <div className="flex flex-wrap items-center gap-2">
         <span className={text} style={{ color: 'var(--muted)' }}>
-          {confirmMessage ?? 'Collect source evidence, process Fact Flow and refresh article suggestions? Eligible facts from Auto sources will publish.'}
+          {confirmMessage ?? 'Collect source evidence and process Fact Flow? Eligible facts from Auto sources will publish.'}
         </span>
         <Button size={size} onClick={run}>Confirm</Button>
         <Button size={size} variant="ghost" onClick={reset}>Cancel</Button>

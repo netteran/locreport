@@ -4,27 +4,28 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import type { Composition, SourceCandidate } from '@/lib/researchTypes'
-import { EDITORIAL_DIRECTION_LIMIT } from '@/lib/compositionBrief'
+import type { ClaimCheck } from '@/lib/claimCheck'
+import { briefGaps } from '@/lib/compositionBrief'
+import { BriefTextField, ClaimCheckResult, EvidencePicker } from './BriefFields'
 
 export default function CompositionPage() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
   const [composition, setComposition] = useState<Composition | null>(null),
-    [available, setAvailable] = useState<SourceCandidate[]>([])
+    [added, setAdded] = useState<SourceCandidate[]>([])
   const [ids, setIds] = useState<string[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
-    [saved, setSaved] = useState(false)
+    [saved, setSaved] = useState(false),
+    // The last claim check, and the exact brief it was made for.
+    [check, setCheck] = useState<{ key: string; result: ClaimCheck } | null>(null)
   const load = useCallback(async () => {
-    const [r, all] = await Promise.all([fetch(`/api/compositions/${id}`), fetch('/api/candidates')])
+    const r = await fetch(`/api/compositions/${id}`)
     const d = await r.json()
     if (!r.ok) throw new Error(d.error)
     setComposition(d)
     setIds(d.composition_sources.map((s: { candidate_id: string }) => s.candidate_id))
-    const a = await all.json()
-    if (all.ok) setAvailable(a.candidates)
   }, [id])
   useEffect(() => {
     load().catch((e) => setError(String(e)))
@@ -40,8 +41,11 @@ export default function CompositionPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         title: composition.title,
-        angle: composition.angle,
+        claim: composition.claim ?? '',
+        counterargument: composition.counterargument ?? '',
         personal_experience: composition.personal_experience,
+        own_evidence: composition.own_evidence ?? '',
+        angle: composition.angle,
         target_words: composition.target_words,
         candidate_ids: ids
       })
@@ -55,9 +59,43 @@ export default function CompositionPage() {
     try {
       await fn()
     } catch (e) {
-      setError(String(e))
+      setError(e instanceof Error ? e.message : String(e))
     } finally {
       setBusy(false)
+    }
+  }
+  const briefKey = composition ? JSON.stringify([composition.claim, composition.counterargument,
+    composition.personal_experience, composition.own_evidence, ids]) : ''
+  const currentCheck = check?.key === briefKey ? check.result : null
+  const gaps = composition ? briefGaps(composition, ids.length) : []
+  async function post(step: 'check' | 'generate', body: unknown = {}) {
+    const r = await fetch(`/api/compositions/${id}/${step}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    })
+    const d = await r.json()
+    if (!r.ok) throw new Error(d.error)
+    return d
+  }
+  async function runCheck(): Promise<ClaimCheck> {
+    await save()
+    const result = await post('check')
+    setCheck({ key: briefKey, result })
+    return result
+  }
+  /** The first press checks the claim; a weak one stops here once, and pressing again goes ahead. */
+  async function generate() {
+    if (!currentCheck) {
+      const result = await runCheck()
+      if (result.verdict !== 'arguable' || result.unread_links.length) return
+    } else await save()
+    try {
+      const d = await post('generate', { request_id: crypto.randomUUID() })
+      router.push(`/admin/drafts/${d.draft_id}`)
+    } catch (e) {
+      await load()
+      throw e
     }
   }
   const locked =
@@ -76,8 +114,7 @@ export default function CompositionPage() {
       {composition && (
         <>
           <p className="text-sm" style={{ color: 'var(--muted)' }}>
-            Shape the article using one source or combine several. Add your direction and optional
-            personal experience. Generation saves a pending draft for your review.
+            You make the claim, AI builds the case for it. Generation saves a pending draft for your review.
           </p>
           <label className="block">
             Article title (used for the draft; leave empty for an AI suggestion)
@@ -88,29 +125,26 @@ export default function CompositionPage() {
               onChange={(e) => field('title', e.target.value)}
             />
           </label>
-          <label className="block">
-            Central question and editorial direction
-            <Textarea
-              value={composition.angle}
-              maxLength={EDITORIAL_DIRECTION_LIMIT}
-              rows={8}
-              disabled={locked}
-              onChange={(e) => field('angle', e.target.value)}
-              placeholder="Who is this for? What should it explain, compare or challenge?"
-            />
-          </label>
-          <p className="text-xs" style={{ color: 'var(--muted)' }}>For a suggested article, this includes its reasoning and any reporting gaps. Add sources or adjust the scope before generating; unresolved reporting is not evidence.</p>
-          <label className="block">
-            Your personal experience
-            <Textarea
-              value={composition.personal_experience}
-              maxLength={12000}
-              rows={5}
-              disabled={locked}
-              onChange={(e) => field('personal_experience', e.target.value)}
-              placeholder="Add concrete observations, examples or lessons you want incorporated. Leave empty for no first-person experience."
-            />
-          </label>
+          <BriefTextField name="claim" label="Your claim" required rows={2} disabled={locked}
+            hint="One sentence a smart person in the industry could call wrong. “AI needs human oversight” is not one."
+            value={composition.claim ?? ''} onChange={value => field('claim', value)} />
+          <BriefTextField name="personal_experience" label="Seen first-hand" required rows={4} disabled={locked}
+            hint="One specific thing you have seen: a client request, an invoice, a tool that broke, something said on a call."
+            value={composition.personal_experience} onChange={value => field('personal_experience', value)} />
+          <BriefTextField name="counterargument" label="Best argument against you" required rows={3} disabled={locked}
+            hint="What would the smartest person who disagrees say, and what would change your mind?"
+            value={composition.counterargument ?? ''} onChange={value => field('counterargument', value)} />
+          <BriefTextField name="own_evidence" label="Your own evidence" rows={6} disabled={locked}
+            hint="Paste notes, quotes, figures or links. It counts the same as a source from the pool. Links are opened and read (up to 5). It is sent to OpenAI to write the article, so leave out anything confidential. The writer is told to keep private names out unless you say they may be used; check the draft for them."
+            value={composition.own_evidence ?? ''} onChange={value => field('own_evidence', value)} />
+          <details open={!!composition.angle.trim() || undefined}>
+            <summary className="cursor-pointer text-sm" style={{ color: 'var(--muted)' }}>Background notes (optional)</summary>
+            <div className="mt-2">
+              <BriefTextField name="angle" label="Background notes" rows={6} disabled={locked}
+                hint="Who it is for, what to compare, how to structure it. Notes from My topics arrive here."
+                value={composition.angle} onChange={value => field('angle', value)} />
+            </div>
+          </details>
           <label className="block">
             Target words
             <Input
@@ -131,7 +165,7 @@ export default function CompositionPage() {
           {ids.map((sourceId, index) => {
             const s =
               composition.composition_sources?.find((s) => s.candidate_id === sourceId)?.snapshot ||
-              available.find((c) => c.id === sourceId)
+              added.find((c) => c.id === sourceId)
             return (
               s && (
                 <section
@@ -186,58 +220,32 @@ export default function CompositionPage() {
               )
             )
           })}
-          <label className="block">
-            Add another source
-            <select
-              className="block w-full border rounded p-2"
-              value=""
-              disabled={locked || ids.length >= 8}
-              onChange={(e) => {
-                setIds((v) => [...v, e.target.value])
-                setSaved(false)
-              }}
-            >
-              <option value="">Choose available source…</option>
-              {available
-                .filter((c) => (c.status === 'available' || c.status === 'used') && !ids.includes(c.id))
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.title}{c.status === 'used' ? ' (used before)' : ''}
-                  </option>
-                ))}
-            </select>
-          </label>
+          <EvidencePicker chosen={ids} disabled={locked || ids.length >= 8} onAdd={source => {
+            setAdded(current => [...current, source])
+            setIds(current => [...current, source.id])
+            setSaved(false)
+          }} />
+          {currentCheck && <ClaimCheckResult check={currentCheck} />}
+          {gaps.length > 0 && <p className="text-sm" style={{ color: 'var(--muted)' }}>Still needed before generating: {gaps.join(', ')}.</p>}
           {composition.last_error && (
             <p className="text-red-600 text-sm">Last generation: {composition.last_error}</p>
           )}
           <div className="flex gap-3 flex-wrap items-center">
             <Button
               variant="secondary"
-              disabled={locked || ids.length < 1 || ids.length > 8}
+              disabled={locked || ids.length > 8}
               onClick={() => action(save)}
             >
               Save brief
             </Button>
-            <Button
-              disabled={locked || ids.length < 1 || ids.length > 8 || !composition.angle.trim()}
-              onClick={() =>
-                action(async () => {
-                  await save()
-                  const r = await fetch(`/api/compositions/${id}/generate`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ request_id: crypto.randomUUID() })
-                  })
-                  const d = await r.json()
-                  if (!r.ok) {
-                    await load()
-                    throw new Error(d.error)
-                  }
-                  router.push(`/admin/drafts/${d.draft_id}`)
-                })
-              }
-            >
-              {busy ? 'Working…' : composition.draft_id ? 'Regenerate draft' : 'Generate draft'}
+            <Button variant="secondary" disabled={locked || ids.length > 8 || !composition.claim?.trim()}
+              onClick={() => action(async () => { await runCheck() })}>
+              Check my claim
+            </Button>
+            <Button disabled={locked || ids.length > 8 || gaps.length > 0} onClick={() => action(generate)}>
+              {busy ? 'Working…'
+                : currentCheck && (currentCheck.verdict !== 'arguable' || currentCheck.unread_links.length) ? 'Generate anyway'
+                : composition.draft_id ? 'Regenerate draft' : 'Generate draft'}
             </Button>
             {composition.status === 'generating' && (
               <>

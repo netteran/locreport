@@ -75,7 +75,7 @@ test('hosting security HTML still fails before the JSON response is trusted', ()
   assert.match(result.stdout + result.stderr, /Expected a JSON object/)
 })
 test('downstream stages continue despite feed and collection failures', () => {
-  for (const name of ['Run ingest', 'Match events and publish trusted Fact Flow items', 'Refresh suggested articles (never generate or publish articles)']) {
+  for (const name of ['Run ingest', 'Match events and publish trusted Fact Flow items']) {
     assert.match(step(name), /if: \$\{\{ !cancelled\(\) && steps\.dst\.outputs\.proceed == 'true' \}\}/)
   }
 })

@@ -97,6 +97,9 @@ function MatchRow({ match, checked, onCheck, onDecide, busy }: {
   )
 }
 
+/** A longer brief is background, not one arguable sentence. */
+const TOPIC_CLAIM_LENGTH = 300
+
 function TopicCard({ topic, busy, run, reload }: {
   topic: Topic; busy: boolean; run: (a: () => Promise<void>) => void; reload: () => Promise<void>
 }) {
@@ -120,7 +123,9 @@ function TopicCard({ topic, busy, run, reload }: {
     const sources = chosen.map(id => topic.matches.find(m => m.candidate_id === id)!)
       .map(m => ({ title: m.source.title, role: m.role, contribution: m.contribution }))
     const angle = topicEditorialDirection(topic, sources, topic.readiness.gaps)
-    const { id } = await request('/api/compositions', json('POST', { candidate_ids: chosen, title: topic.title, angle }))
+    const { id } = await request('/api/compositions', json('POST', { candidate_ids: chosen, title: topic.title, angle,
+      // The brief is the editor's own text, so a short one is a fair first version of the claim.
+      ...(topic.brief.length <= TOPIC_CLAIM_LENGTH ? { claim: topic.brief } : {}) }))
     await request(`/api/topics/${topic.id}`, json('PATCH', { action: 'composition', composition_id: id }))
     router.push(`/admin/candidates/compositions/${id}`)
   })

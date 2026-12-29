@@ -112,6 +112,8 @@ before(async () => {
   await db.exec(fs.readFileSync('supabase/migrations/20261201_editorial_topics.sql', 'utf8'))
   await db.exec(fs.readFileSync('supabase/migrations/20261203_story_group_subjects.sql', 'utf8'))
   await db.exec(fs.readFileSync('supabase/migrations/20261203_story_group_subjects.sql', 'utf8'))
+  await db.exec(fs.readFileSync('supabase/migrations/20261230_claim_first_compositions.sql', 'utf8'))
+  await db.exec(fs.readFileSync('supabase/migrations/20261230_claim_first_compositions.sql', 'utf8'))
   await db.exec(
     'grant usage on schema public to anon,authenticated,service_role;grant select on all tables in schema public to anon,authenticated;grant all on all tables in schema public to service_role;'
   )
@@ -370,16 +372,16 @@ test('compositions can change between multiple sources and one source without pu
   assert.equal((await scalar('select reserved_by from source_candidates where id=$1', [b])).reserved_by, comp)
 })
 
-test('one-source support still rejects empty, null, excessive and duplicated source selections atomically', async () => {
+test('source selection still rejects null, excessive and duplicated source selections atomically', async () => {
   const a = await candidate(await source()), comp = uid()
-  for (const ids of [[], null, Array.from({ length: 9 }, uid), [a, a]]) {
+  for (const ids of [null, Array.from({ length: 9 }, uid), [a, a]]) {
     const bad = uid()
-    await assert.rejects(db.query('select reserve_composition($1,$2,$3)', [bad, ids, uid()]), /Select 1–8|no longer exist/)
+    await assert.rejects(db.query('select reserve_composition($1,$2,$3)', [bad, ids, uid()]), /Select at most 8|no longer exist/)
     assert.equal((await scalar('select count(*)::int n from compositions where id=$1', [bad])).n, 0)
   }
   await db.query('select reserve_composition($1,$2,$3)', [comp, [a], uid()])
-  for (const ids of [[], null, Array.from({ length: 9 }, uid)]) {
-    await assert.rejects(db.query('select replace_composition_sources($1,$2)', [comp, ids]), /Select 1–8/)
+  for (const ids of [null, Array.from({ length: 9 }, uid)]) {
+    await assert.rejects(db.query('select replace_composition_sources($1,$2)', [comp, ids]), /Select at most 8/)
   }
   assert.equal((await scalar('select count(*)::int n from composition_sources where composition_id=$1', [comp])).n, 1)
 })
@@ -796,4 +798,22 @@ test('topic shortlists rank unjudged evidence across every non-set-aside status 
   await db.query('delete from editorial_topics where id=$1', [topic])
   assert.equal((await scalar('select count(*)::int n from topic_matches where topic_id=$1', [topic])).n, 0, 'deleting a topic removes its judgements, not the sources')
   assert.equal((await scalar('select count(*)::int n from source_candidates where id=$1', [close])).n, 1)
+})
+
+test('an article can start with no source, gain and lose sources, and publish on the editor\'s own evidence', async () => {
+  const comp = uid(), request = uid(), added = await candidate(await source())
+  await db.query('select reserve_composition($1,$2,$3)', [comp, [], uid()])
+  assert.deepEqual(await scalar('select claim,counterargument,own_evidence,status from compositions where id=$1', [comp]),
+    { claim: '', counterargument: '', own_evidence: '', status: 'editing' })
+  await db.query('select replace_composition_sources($1,$2)', [comp, [added]])
+  assert.equal((await scalar('select status from source_candidates where id=$1', [added])).status, 'reserved')
+  await db.query('select replace_composition_sources($1,$2)', [comp, []])
+  assert.equal((await scalar('select status from source_candidates where id=$1', [added])).status, 'available')
+  await db.query('select claim_composition_generation($1,$2)', [comp, request])
+  const { id: draft } = await scalar('select finish_composition_generation($1,$2,$3,$4,$5,$6) as id', [comp, request, 'Own claim', 'Body', 'own-claim-' + comp, []])
+  // Saving again without changing sources keeps the finished draft publishable.
+  await db.query('select replace_composition_sources($1,$2)', [comp, []])
+  assert.equal((await scalar('select status from compositions where id=$1', [comp])).status, 'ready')
+  await db.query('select publish_editorial_draft($1,$2)', [draft, JSON.stringify({ title: 'Own claim', slug: 'own-claim-' + comp, content: 'Body' })])
+  assert.equal((await scalar('select status from compositions where id=$1', [comp])).status, 'published')
 })

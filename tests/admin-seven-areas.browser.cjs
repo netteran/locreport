@@ -27,9 +27,9 @@ const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3000'
   assert.deepEqual(await workflow.locator('.admin-workflow__label').allTextContents(),['1Collect','2Plan','3Write','4Publish'])
   assert.equal(await workflow.locator('a[aria-current="page"]').textContent(),'Evidence pool')
   await workflow.getByRole('link',{name:'Compose from material',exact:true}).waitFor({state:'visible'})
-  await workflow.getByRole('link',{name:'Suggested articles',exact:true}).click()
-  await page.getByRole('heading',{name:'Suggested articles',exact:true}).waitFor()
-  assert.equal(await workflow.locator('a[aria-current="page"]').textContent(),'Suggested articles')
+  await workflow.getByRole('link',{name:'My topics',exact:true}).click()
+  await page.getByRole('heading',{name:'My topics',exact:true}).waitFor()
+  assert.equal(await workflow.locator('a[aria-current="page"]').textContent(),'My topics')
 
   const sourceUrl='https://publisher.example.test/very-long-source-path/industry-and-localization-technology/feed.xml'
   await page.route('**/api/sources',r=>r.fulfill({json:[{id:'source',name:'A complete publisher name that must remain visible in the source column',url:sourceUrl,keywords:['translation','localization','enterprise','language technology','AI'],active:true,auto_publish:false,kind:'feed',recent_drafts:0,created_at:'2026-11-01T00:00:00Z'}]}))

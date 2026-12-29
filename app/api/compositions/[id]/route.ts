@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, unauthorized, requireResearchSchema } from '@/lib/adminAuth'
 import { createServiceClient } from '@/lib/supabase/server'
 import { checked } from '@/lib/research'
-import { singleSourceMigrationProblem } from '@/lib/researchSchema'
-import { EDITORIAL_DIRECTION_LIMIT } from '@/lib/compositionBrief'
+import { claimMigrationProblem, singleSourceMigrationProblem } from '@/lib/researchSchema'
+import { BRIEF_FIELD_LIMITS, type BriefField } from '@/lib/compositionBrief'
 type Params = { params: Promise<{ id: string }> }
 
 export async function GET(_req: NextRequest, { params }: Params) {
@@ -39,20 +39,19 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() }
     if ('candidate_ids' in b) {
       if (!Array.isArray(b.candidate_ids)) throw new Error('candidate_ids must be an array')
-      if (b.candidate_ids.length < 1 || b.candidate_ids.length > 8)
-        throw new Error('Select 1–8 source candidates')
+      if (b.candidate_ids.length > 8) throw new Error('Select at most 8 source candidates')
       const replacement = await service.rpc('replace_composition_sources', {
         p_id: id,
         p_candidates: b.candidate_ids
       })
-      const migrationProblem = singleSourceMigrationProblem(replacement.error, b.candidate_ids.length)
+      const migrationProblem = singleSourceMigrationProblem(replacement.error, b.candidate_ids.length) ||
+        claimMigrationProblem(replacement.error, b.candidate_ids.length)
       if (migrationProblem) return NextResponse.json({ error: migrationProblem }, { status: 503 })
       checked(replacement)
     }
-    for (const key of ['title', 'angle', 'personal_experience']) {
+    for (const key of Object.keys(BRIEF_FIELD_LIMITS) as BriefField[]) {
       if (key in b) {
-        const limit = key === 'title' ? 250 : key === 'angle' ? EDITORIAL_DIRECTION_LIMIT : 12000
-        if (typeof b[key] !== 'string' || b[key].length > limit)
+        if (typeof b[key] !== 'string' || b[key].length > BRIEF_FIELD_LIMITS[key])
           throw new Error(`Invalid ${key}`)
         patch[key] = b[key]
       }
@@ -63,15 +62,16 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         throw new Error('Length must be at least 600 words')
       patch.target_words = b.target_words
     }
-    const row = checked(
-      await service
-        .from('compositions')
-        .update(patch)
-        .eq('id', id)
-        .in('status', ['editing', 'ready', 'failed'])
-        .select('*')
-        .maybeSingle()
-    )
+    const saved = await service
+      .from('compositions')
+      .update(patch)
+      .eq('id', id)
+      .in('status', ['editing', 'ready', 'failed'])
+      .select('*')
+      .maybeSingle()
+    const problem = claimMigrationProblem(saved.error)
+    if (problem) return NextResponse.json({ error: problem }, { status: 503 })
+    const row = checked(saved)
     if (!row)
       return NextResponse.json(
         { error: 'Composition cannot be edited in its current state' },

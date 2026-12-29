@@ -4,18 +4,22 @@ export function publisherName(candidate: Pick<SourceCandidate, 'source_name'>): 
   return candidate.source_name?.trim() || 'Unknown publisher'
 }
 
+/** Every search term starts a word in the title, publisher, topics, entities or evidence. */
+export function candidateMatches(c: Pick<SourceCandidate, 'title' | 'source_name' | 'topics' | 'entities' | 'extracted_facts'>, query: string): boolean {
+  return matchesAllTerms([c.title, publisherName(c), ...c.topics, ...c.entities, c.extracted_facts ?? ''].join(' '), query)
+}
+
 export function filterCandidates(candidates: SourceCandidate[], filters: {
   status: string; query: string; publisher: string; dateFrom: string; dateTo: string; sort: string
 }): SourceCandidate[] {
   const { status, publisher, dateFrom, dateTo, sort } = filters
-  const query = filters.query.trim().toLowerCase()
   return candidates.filter(c => {
     const date = c.source_published_at?.slice(0, 10)
     return (status === 'all' || c.status === status) &&
       (!publisher || publisherName(c) === publisher) &&
       (!dateFrom || (!!date && date >= dateFrom)) &&
       (!dateTo || (!!date && date <= dateTo)) &&
-      `${c.title} ${publisherName(c)} ${c.topics.join(' ')} ${c.entities.join(' ')}`.toLowerCase().includes(query)
+      candidateMatches(c, filters.query)
   }).sort((a, b) => {
     if (sort === 'collected-desc') return b.created_at.localeCompare(a.created_at)
     // Keep undated sources last in either publication-date direction.
@@ -41,4 +45,12 @@ export function matchesAllTerms(text: string, query: string): boolean {
     const escaped = term.replace(/[.*?^${}()|[\]\\]/g, '\\$&')
     return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}`, 'u').test(haystack)
   })
+}
+
+/** Search every collected source on the server (admin pages only). */
+export async function searchEvidence(query: string): Promise<SourceCandidate[]> {
+  const response = await fetch(`/api/candidates?q=${encodeURIComponent(query.trim())}`)
+  const data = await response.json()
+  if (!response.ok) throw new Error(data.error || 'Could not search the evidence pool')
+  return data.candidates
 }

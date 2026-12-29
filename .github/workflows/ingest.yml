@@ -215,8 +215,3 @@ jobs:
             if [ "$COUNT" -gt 0 ]; then echo "::warning::$COUNT topics could not be matched this run"; fi
             case "$(printf '%s' "$RESPONSE" | jq -r '.action // ""')" in idle) break ;; esac
           done
-      - name: Refresh suggested articles (never generate or publish articles)
-        if: ${{ !cancelled() && steps.dst.outputs.proceed == 'true' }}
-        run: |
-          RESPONSE="$(scripts/automation-call.sh "/api/research/process" '{"stage":"groups"}')" || exit 1
-          echo "$RESPONSE"

@@ -11,6 +11,8 @@ import { randomUUID } from 'node:crypto'
 import { EDITORIAL_STYLE_GUIDANCE } from '@/lib/prompts'
 import { writeWithNaturalLinks } from '@/lib/citationStyle'
 import { ANALYSIS_PROTOCOL } from '@/lib/editorialProtocol'
+import { briefGaps } from '@/lib/compositionBrief'
+import { readOwnLinks } from '@/lib/ownEvidence'
 
 export const maxDuration = 300
 // gpt-4o's output ceiling. A long analysis can take several minutes to write, so the
@@ -54,11 +56,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       await service.from('compositions').select('*,composition_sources(*)').eq('id', id).single()
     ) as Composition
     composition.composition_sources?.sort((a, b) => a.position - b.position)
-    if (!composition.angle.trim())
-      throw new Error('Add a central question or editorial direction before generating')
-    const input = synthesisInput(composition)
-    if (input.sources.length < 1 || input.sources.length > 8 || JSON.stringify(input).length > 220000)
-      throw new Error('Select 1–8 sources with a total evidence size below 220,000 characters')
+    // The claim, the observation and the counterargument come from the editor; nothing fills them in.
+    const gaps = briefGaps(composition, composition.composition_sources?.length ?? 0)
+    if (gaps.length) throw new Error(`Before generating, add ${gaps.join(', ')}`)
+    const { read } = await readOwnLinks(composition.own_evidence || '')
+    const input = synthesisInput(composition, read)
+    const selected = (composition.composition_sources || []).map(source => source.snapshot.source_url)
+    if (selected.length > 8 || JSON.stringify(input).length > 220000)
+      throw new Error('Select at most 8 sources with a total evidence size below 220,000 characters')
     const custom = checked(
       await service.from('settings').select('value').eq('key', 'prompt_synthesis').maybeSingle()
     )
@@ -96,13 +101,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const content = /^#\s+.+$/m.test(output.content)
       ? output.content.replace(/^#\s+.+$/m, () => `# ${title}`)
       : `# ${title}\n\n${output.content}`
-    validateSourceCitations(
-      content,
-      input.sources.map((s) => s.url)
-    )
+    if (selected.length) validateSourceCitations(content, selected)
     const slug = await uniqueSlug(slugify(title), 'drafts', service)
     // Evidence provenance is retained even when the article has no inline links.
-    const sourceUrls = input.sources.map((s) => s.url)
     const draftId = checked(
       await service.rpc('finish_composition_generation', {
         p_id: id,
@@ -110,7 +111,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         p_title: title,
         p_content: content,
         p_slug: slug,
-        p_urls: sourceUrls
+        p_urls: selected
       })
     )
     return NextResponse.json({ draft_id: draftId })

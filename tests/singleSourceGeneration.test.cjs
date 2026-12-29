@@ -17,16 +17,18 @@ const request = body => new NextRequest(`http://localhost/api/compositions/${com
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
 })
 
-function generation({ cite = true, authorized = true, sourceCount = 1, title = 'Editor title', angle = 'Explain buyer implications', contents, savedPrompt } = {}) {
+function generation({ cite = true, authorized = true, sourceCount = 1, brief: fields = {}, linked = {}, title = 'Editor title', angle = 'Explain buyer implications', contents, savedPrompt } = {}) {
   const calls = [], updates = [], modelCalls = []
   const composition = {
     id: compId, status: 'editing', title, angle,
     personal_experience: 'In my projects, integration took two weeks.', target_words: 900,
+    claim: 'Setup is cheap; integration is where buyers overspend.', counterargument: 'Large buyers already have connectors.', own_evidence: '', ...fields,
     composition_sources: [{ candidate_id: candidateId, position: 0, snapshot: {
       title: 'Source announcement', source_name: 'Publisher', source_url: url,
       source_published_at: '2026-11-13', extracted_facts: 'Publisher announced a new product.'
     } }]
   }
+  if (sourceCount < 1) composition.composition_sources = []
   if (sourceCount > 1) composition.composition_sources.push({
     candidate_id: compId, position: 1, snapshot: {
       title: 'Second announcement', source_name: 'Second Publisher', source_url: 'https://second.example/news',
@@ -59,6 +61,8 @@ function generation({ cite = true, authorized = true, sourceCount = 1, title = '
     '@/lib/eventMatching': citations,
     '@/lib/citationStyle': citationStyle,
     '@/lib/prompts': prompts,
+    '@/lib/compositionBrief': brief,
+    '@/lib/rss': { fetchArticleSource: async url => linked[url] ? { url, text: linked[url] } : null },
     '@/lib/slugify': { slugify: title => title.toLowerCase().replaceAll(' ', '-'), uniqueSlug: async slug => slug },
     '@/lib/openai': { getOpenAI: () => ({ chat: { completions: { create: async input => {
       modelCalls.push(input)
@@ -82,7 +86,7 @@ test('one-source generation sends the saved brief and experience and creates onl
   const evidence = JSON.parse(modelCalls[0].messages[1].content)
   assert.equal(evidence.sources.length, 1)
   assert.equal(evidence.sources[0].url, url)
-  assert.match(evidence.personal_experience, /two weeks/)
+  assert.match(evidence.seen_first_hand, /two weeks/)
   assert.deepEqual(calls.map(c => c.name), ['claim_composition_generation', 'finish_composition_generation'])
   assert.deepEqual(calls[1].params.p_urls, [url])
   assert.equal(updates.length, 0)
@@ -157,16 +161,12 @@ test('style repair cannot repoint a citation, and links beyond the selected evid
   }
 })
 
-test('investigation reasoning and reporting gaps reach generation without becoming source evidence', async () => {
-  const angle = brief.pitchEditorialDirection({ question: 'Who bears the integration cost?', rationale: 'Unit prices hide operational work.', pitch: {
-    stage: 'investigate', why_now: 'A new pricing model', audience: 'Buyers budgeting a pilot', originality: 'Compare total workflow cost',
-    counterargument: 'Automation could reduce total costs', missing_evidence: ['Interview a buyer about integration costs'],
-    source_contributions: [{ candidate_id: candidateId, contribution: 'Records the announced prices' }]
-  } }, [{ id: candidateId, title: 'Pricing announcement' }])
+test('background notes reach generation without becoming source evidence', async () => {
+  const angle = 'Who bears the integration cost?\n\nReporting to resolve: interview a buyer about integration costs'
   const { route, calls, modelCalls } = generation({ angle })
   assert.equal((await route.POST(request({}), { params: Promise.resolve({ id: compId }) })).status, 200)
   const input = JSON.parse(modelCalls[0].messages[1].content)
-  assert.equal(input.editorial_direction, angle)
+  assert.equal(input.editorial_notes, angle)
   assert.equal(input.sources.length, 1)
   assert.equal(input.sources[0].evidence, 'Publisher announced a new product.')
   assert.match(modelCalls[0].messages[0].content, /working brief, not additional evidence/)
@@ -190,4 +190,56 @@ test('an older database explains the single-source migration while multi-source 
   const multi = await route.POST(request({ candidate_ids: [candidateId, compId] }))
   assert.equal(multi.status, 201)
   assert.equal(schema.singleSourceMigrationProblem({ message: 'permission denied' }, 1), null)
+})
+
+test('the claim leads the prompt and generation refuses a brief the editor has not filled in', async () => {
+  const ok = generation()
+  assert.equal((await ok.route.POST(request({}), { params: Promise.resolve({ id: compId }) })).status, 200)
+  const input = JSON.parse(ok.modelCalls[0].messages[1].content)
+  assert.match(input.claim, /integration is where buyers overspend/)
+  assert.match(input.counterargument, /connectors/)
+  assert.match(ok.modelCalls[0].messages[0].content, /THE CLAIM LEADS/)
+  for (const [field, message] of [['claim', /your claim/], ['counterargument', /best argument against you/], ['personal_experience', /first-hand/]]) {
+    const missing = generation({ brief: { [field]: ' ' } })
+    const response = await missing.route.POST(request({}), { params: Promise.resolve({ id: compId }) })
+    assert.equal(response.status, 500)
+    assert.match((await response.json()).error, message)
+    assert.equal(missing.modelCalls.length, 0)
+  }
+})
+
+test('the editor\'s own evidence is enough on its own, and its readable links become sources', async () => {
+  const page = 'https://own.example/report', dead = 'https://own.example/gone'
+  const { route, calls, modelCalls } = generation({ sourceCount: 0, cite: false, linked: { [page]: 'Measured saving was 15 percent. '.repeat(30) },
+    brief: { own_evidence: `My budget notes. ${page} and ${dead}` } })
+  const response = await route.POST(request({}), { params: Promise.resolve({ id: compId }) })
+  assert.equal(response.status, 200)
+  const input = JSON.parse(modelCalls[0].messages[1].content)
+  assert.match(input.editor_evidence, /My budget notes/)
+  assert.deepEqual(input.sources.map(s => s.url), [page])
+  assert.deepEqual(calls[1].params.p_urls, [], 'only sources from the pool are recorded as covered evidence')
+  const none = generation({ sourceCount: 0 })
+  assert.equal((await none.route.POST(request({}), { params: Promise.resolve({ id: compId }) })).status, 500)
+  assert.equal(none.modelCalls.length, 0)
+})
+
+test('the claim check argues back, reports unreadable links and never stores anything', async () => {
+  const composition = { id: compId, title: '', claim: 'AI needs human oversight', counterargument: '', personal_experience: '', own_evidence: 'https://own.example/gone', angle: '', target_words: 900, composition_sources: [] }
+  const run = async (answer, row = composition, authorized = true) => {
+    let calls = 0
+    const q = { select: () => q, eq: () => q, single: async () => ({ data: row, error: null }) }
+    const route = load('app/api/compositions/[id]/check/route.ts', {
+      '@/lib/adminAuth': { requireAdmin: async () => authorized, requireResearchSchema: async () => null, unauthorized: () => Response.json({}, { status: 401 }) },
+      '@/lib/supabase/server': { createServiceClient: () => ({ from: () => q }) },
+      '@/lib/research': { checked: r => r.data }, '@/lib/rss': { fetchArticleSource: async () => null },
+      '@/lib/openai': { getOpenAI: () => ({ chat: { completions: { create: async () => { calls++; return { choices: [{ message: { content: JSON.stringify(answer) } }] } } } } }) }
+    })
+    return { response: await route.POST(request({}), { params: Promise.resolve({ id: compId }) }), calls: () => calls }
+  }
+  const safe = await run({ verdict: 'too_safe', reason: 'Nobody disagrees.', objection: 'It says nothing.', question: 'Where is it false?' })
+  assert.deepEqual(await safe.response.json(), { verdict: 'too_safe', reason: 'Nobody disagrees.', objection: 'It says nothing.', question: 'Where is it false?', unread_links: ['https://own.example/gone'] })
+  assert.equal((await run({ verdict: 'great' })).response.status, 500)
+  const empty = await run({}, { ...composition, claim: '' })
+  assert.equal(empty.response.status, 400); assert.equal(empty.calls(), 0)
+  assert.equal((await run({}, composition, false)).response.status, 401)
 })

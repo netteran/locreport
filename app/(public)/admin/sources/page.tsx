@@ -383,7 +383,7 @@ function EditRow({ row, onSaved, onCancel }: { row: Row; onSaved: () => void; on
 
 // A podcast row's "Ingest": runs the same one-step-at-a-time automatic runner
 // the schedule uses, for this source only, until it reports idle.
-// Finish event processing and suggestions after collecting episode evidence.
+// Finish event processing after collecting episode evidence.
 function PodcastRunButton({ id, autoPublish, onDone }: { id: string; autoPublish: boolean; onDone: () => void }) {
   const [state, setState] = useState<'idle' | 'confirm' | 'running'>('idle')
   const [note, setNote] = useState('')
@@ -420,7 +420,7 @@ function PodcastRunButton({ id, autoPublish, onDone }: { id: string; autoPublish
   if (state === 'confirm') {
     return (
       <span className="flex items-center gap-1">
-        <span style={{ color: 'var(--muted)' }}>{autoPublish ? 'Collect evidence, publish eligible Auto facts and refresh suggestions?' : 'Collect evidence, prepare facts for review and refresh suggestions?'}</span>
+        <span style={{ color: 'var(--muted)' }}>{autoPublish ? 'Collect evidence and publish eligible Auto facts?' : 'Collect evidence and prepare facts for review?'}</span>
         <Button size="xs" onClick={run}>Yes</Button>
         <Button size="xs" variant="ghost" onClick={() => setState('idle')}>No</Button>
       </span>

@@ -222,9 +222,9 @@ Several tools and other sections use co-located client components:
 
 **Articles creation menu (2026-12-03).** `lib/adminNav.ts` → `ARTICLE_STAGES` is the single sub-menu for the
 Articles creation area, grouped by workflow stage: **Collect** (Sources, Generated feeds, Evidence pool, Duplicate
-events) → **Plan** (Suggested articles, My topics) → **Write** (In progress, Compose from material, Add finished
+events) → **Plan** (My topics) → **Write** (In progress, Compose from material, Add finished
 article) → **Publish** (Drafts to review, Published articles). The `/admin/candidates` tabs are plain menu links
-(`?tab=topics|groups|compositions|events`; no tab = Evidence pool), read with `useSearchParams`, so the page has no
+(`?tab=topics|compositions|events`; no tab = Evidence pool), read with `useSearchParams`, so the page has no
 tab buttons of its own. URLs are unchanged. The embeddings backfill lives under Article maintenance on
 `/admin/articles`.
 
@@ -1220,7 +1220,7 @@ has no `crons` key** — Vercel only builds and serves:
 
 | Schedule | Trigger | Purpose |
 |---|---|---|
-| Workdays (Mon–Fri) 10am, 1pm and 5pm Warsaw time | GitHub Actions `ingest.yml` | Three steps per run: POST `/api/scraped-sources/run` to regenerate every scrape source, POST `/api/ingest`, then POST `/api/podcasts/auto` in a loop for podcasts with Auto ticked (non-blocking). Three runs a day, each scheduled at both DST offsets (`0 8/9,11/12,15/16 * * 1-5` UTC) with a runtime guard picking the live one. Later steps process candidates, match them against editor topics (`/api/research/process` `{stage:'topics'}`, non-blocking) and refresh suggested articles |
+| Workdays (Mon–Fri) 10am, 1pm and 5pm Warsaw time | GitHub Actions `ingest.yml` | Three steps per run: POST `/api/scraped-sources/run` to regenerate every scrape source, POST `/api/ingest`, then POST `/api/podcasts/auto` in a loop for podcasts with Auto ticked (non-blocking). Three runs a day, each scheduled at both DST offsets (`0 8/9,11/12,15/16 * * 1-5` UTC) with a runtime guard picking the live one. Later steps process candidates, and match them against editor topics (`/api/research/process` `{stage:'topics'}`, non-blocking) |
 | Manual only | `/admin` send button (or `workflow_dispatch` on `digest.yml`) | POST `/api/digest/send`. **No schedule since 2026-12-18 (owner's call): the owner sends every issue of The Weekly by hand.** Don't add a cron back without being asked. The workflow was also disabled in GitHub that day; re-enable it there to use its Run workflow button |
 | `0 6,9,12,14,16 * * 1-5` Europe/Warsaw | **GitLab CI** (external `aparasion/rss-generator`, outside this repo) | Regenerates `https://aparasion.gitlab.io/rss-generator/rss/DeepL-Press-Releases.xml` — the one remaining feed not yet served by the embedded generator. Not part of the GitHub→Vercel setup; from ingest's side it is an ordinary feed URL |
 | On-demand | `workflow_dispatch` on both GitHub workflows | Manual trigger from GitHub Actions UI |
@@ -1413,12 +1413,12 @@ Pro upgrade.
 
 ### Optional article citations
 
-Article body citations are optional in both source-based generation and publication. `validateSourceCitations` only requires that a composition has at least one selected source; body links may point anywhere, including sources beyond the selected evidence (owner's call, 2026-12-08 — it used to fail generation and publishing with "Generated article cites a source outside the selected evidence"). The prompts still tell the model to copy supplied URLs exactly and never invent one. Selected source URLs remain attached through `finish_composition_generation` and `publish_editorial_draft` even when body links are omitted, preserving evidence provenance and Fact Flow links. Default industry and synthesis prompts allow articles without citations; factual grounding and accurate attribution of claims and quotes still apply.
+Article body citations are optional in both source-based generation and publication. `validateSourceCitations` only requires at least one selected source, and is skipped for an article resting on the editor's own evidence alone; body links may point anywhere, including sources beyond the selected evidence (owner's call, 2026-12-08 — it used to fail generation and publishing with "Generated article cites a source outside the selected evidence"). The prompts still tell the model to copy supplied URLs exactly and never invent one. Selected source URLs remain attached through `finish_composition_generation` and `publish_editorial_draft` even when body links are omitted, preserving evidence provenance and Fact Flow links. Default industry and synthesis prompts allow articles without citations; factual grounding and accurate attribution of claims and quotes still apply.
 
 ### Brief source credit
 
-A brief (`content_type='brief'`) is publishable when it has one valid original source URL and runs 200–450
-words (`validateEditorialProtocol` in `lib/editorialProtocol.ts`; a closing Sources line is left out of the
+A brief (`content_type='brief'`) is publishable when it has one valid original source URL and has at most 450
+words, with no minimum since 2026-12-29 because the floor made the writer pad thin news (`validateEditorialProtocol` in `lib/editorialProtocol.ts`; a closing Sources line is left out of the
 count). **Neither the opening paragraph nor a closing `*Sources: [Source Name](url)*` line has to credit the
 source** — the opening-link rule was removed on 2026-11-26 after it blocked a re-run Signal Room podcast brief,
 and the closing-line rule ("End the brief with *Sources: …*") on 2026-12-08, both at the owner's request. URLs
@@ -1428,7 +1428,7 @@ Sources line when the model omits it, as a courtesy rather than a publishing req
 
 ### Editorial titles and independent Fact Flow processing
 
-Source-based generation preserves a nonempty composition title in the draft title, H1 and slug. The AI title is used only when the brief title is blank. Scheduled ingest, podcast collection, event processing and suggestion refresh use explicit non-cancellation conditions so a failed feed refresh or ingest does not skip processing already saved evidence. Earlier failures remain visible in the workflow result. A site that answers HTTP 403 (it refuses our server, run after run) or HTTP 429 (too many requests, clears by itself) is only a `::warning::` since 2026-12-29, unless every feed or source failed; any other error still turns the run red.
+Source-based generation preserves a nonempty composition title in the draft title, H1 and slug. The AI title is used only when the brief title is blank. Scheduled ingest, podcast collection, and event processing use explicit non-cancellation conditions so a failed feed refresh or ingest does not skip processing already saved evidence. Earlier failures remain visible in the workflow result. A site that answers HTTP 403 (it refuses our server, run after run) or HTTP 429 (too many requests, clears by itself) is only a `::warning::` since 2026-12-29, unless every feed or source failed; any other error still turns the run red.
 
 ### Article publication metadata types
 
@@ -1438,47 +1438,31 @@ Apply `supabase/migrations/20261115_publication_metadata_types.sql` after the re
 
 `lib/adminFacts.ts` reads facts and resolves article links with an explicit ID lookup rather than an inferred PostgREST relationship. Query failures are displayed in `/admin/fact-flow` as errors, never converted to an empty list; missing research-publication columns include the required migration filename. The admin opens on pending facts and loads each other status when its filter is opened. Source candidates are separate research evidence; they appear here only after processing creates a fact.
 
-## Suggested articles: broad topics (2026-12-03)
+## Claim-first articles (2026-12-29)
 
-The **Suggested articles** tab (`story_groups`) is a short list of BROAD TOPICS that gather evidence over
-time, not one card per angle (owner's call, 2026-12-03: first after many rewordings of a "Minority languages"
-pitch piled up, then because ~100 narrow suggestions stayed open however many were dismissed). The editor
-reshapes the angle when they start writing. (`lib/storyGroupMerge.ts`, called from `refreshStoryGroups` in
-`lib/research.ts`, migration `20261203_story_group_subjects.sql`):
-- Each suggestion stores an embedding of title + question. A new pitch is compared with existing ones
-  (cosine ≥ 0.4, top 6) and one gpt-4o-mini call (`SUBJECT_JUDGE_PROMPT`) decides which share its broad topic
-  and names the topic (`topic_title`, ≤ 8 words, e.g. "AI dubbing quality and adoption").
-- Same topic as an open suggestion → merged into it: the topic keeps a stable broad title (the judge's name),
-  the newest pitch supplies the question/assessment, sources accumulate (newest first, max 40; a composition
-  still takes the first 8), older source notes are kept, and each pitch's own title is kept in
-  `previous_titles` ("Angles suggested so far", max 20). Same topic as only a dismissed one → dropped.
-- **A refresh opens at most `MAX_NEW_TOPICS_PER_REFRESH` (1) new topic**, highest score first. Other
-  unmatched pitches are held back: their sources stay `available`, and the refresh does not save
-  `research_group_signature`, so the next refresh reconsiders them instead of treating the pool as done. Ingest runs three times a
-  workday, so new evidence lands on existing topics rather than adding cards.
-- `consolidateStoryGroups` runs at the start of every refresh and from the **Group into broad topics** button
-  (`/api/research/process` `{stage:'regroup'}`, 200 s per call, the button repeats until `remaining` is 0).
-  It checks each not-yet-checked open row once (`subject_checked`), oldest first, folding it into the first
-  matching topic or renaming it to its broad topic name. Folded rows get `merged_into` and are hidden, never
-  deleted. Bumping `TOPIC_GROUPING_VERSION` (stored in `settings.story_group_topic_version`) re-checks every
-  open row once — how the narrower pre-topic suggestions were regrouped.
-- `GET /api/candidates` pages through **every** open suggestion (it used to stop at 100, so dismissing one
-  just revealed the next) and the list shows them all, including topics whose sources are all used or
-  reserved. `grouped: false` means the migration is missing; the tab then says so.
-- **Choose sources & direction** starts the composition from the latest angle (`previous_titles[0]`), not
-  the broad topic name.
-- The list shows titles only (`<details>` rows: title, stage, score, source count); opening one shows the brief.
-- A search box filters the list (title, earlier titles, brief, source titles/publishers). Separate keywords with spaces or `+` (`cost+AI+hidden`); every keyword must match at the start of a word, so `AI` does not match inside "said".
-  Each row has a checkbox; **Select all** covers the current results, and **Dismiss selected** (with a confirm
-  step) dismisses only checked rows the search shows, via `PATCH /api/candidates` `{group_ids}` (≤500).
+An analysis argues ONE claim, and the claim is the editor's (owner's call, after generated analyses kept concluding
+"find the balance"). `/admin/candidates/compositions/[id]` (**Create article**) requires **Your claim**, **Seen
+first-hand** (`personal_experience`) and **Best argument against you**, plus at least one pool source or **Your own
+evidence** (`briefGaps` in `lib/compositionBrief.ts`, enforced again by the generate route). Never prefill these with
+model text. The only prefill is a My topics brief of ≤300 characters, which the editor wrote.
+- `lib/synthesis.ts` leads with the claim, puts the counterargument in its own passage, and says in the sentence when a
+  figure comes from a company selling the product.
+- `lib/claimCheck.ts` + `/api/compositions/[id]/check` (gpt-4o, advice only, not stored) argues with the claim. The
+  first Generate press runs it; a weak claim stops once, then **Generate anyway**.
+- `own_evidence` is private: it goes to the writer only, never into `drafts.extracted_facts`, the evidence pool or Fact
+  Flow. Up to 5 links in it are fetched when checking and generating (`lib/ownEvidence.ts`).
+- **Start from your claim** creates a composition with no sources (migration `20261230_claim_first_compositions.sql`).
+- The evidence pool is a library: `GET /api/candidates?q=` searches every collected source (title, publisher, evidence;
+  word starts, all terms), used by the pool page and the picker on Create article.
+- **Suggested articles was removed completely.** Don't bring back model-written angles or pitches. `story_groups` and
+  `candidate_group_edges()` remain in the database, unused.
 
 ## Editor Topics (My topics)
 
 The **My topics** tab on `/admin/candidates` lets the editor propose a topic (title, what they want to say,
 optional key terms, optional ready email) and leaves gathering the evidence to the pipeline. It is separate
-from **Suggested articles**: pitches are the model's angles, re-decided on every refresh; a topic is the
-editor's angle and accumulates sources over time. Topics are deliberately **not** fed into pitch generation
-(owner's call, 2026-11-25), and they only search the existing candidate pool — no per-topic web or
+from Create article: a topic is the editor's angle and accumulates sources over time before writing starts.
+Topics only search the existing candidate pool — no per-topic web or
 Google News search. Nothing is generated or published until the editor starts a composition.
 
 How matching works (`lib/editorialTopics.ts` pure logic, `lib/topicMatching.ts` DB + model calls,
@@ -1505,6 +1489,5 @@ migration `20261201_editorial_topics.sql`):
 evidence for further ones: `reserve_composition`/`replace_composition_sources` accept `used` as well as
 `available`, and releasing a reservation restores `used` (via `released_candidate_status`) rather than
 `available`, so that history survives. A source reserved by an unfinished composition is still exclusive.
-The old manual "Reuse in another article" button is gone. The Suggested-articles pitch pool still draws
-only on `available` sources.
+The old manual "Reuse in another article" button is gone.
 
