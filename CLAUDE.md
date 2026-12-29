@@ -165,7 +165,7 @@ vercel.json              — Build config + 301 redirects. No `crons` key: sched
 
 | Path | File | Notes |
 |---|---|---|
-| `/` | `page.tsx` | Filter tabs → lead story beside a Fact Flow panel → scrolling "Sources we follow" ticker → "More stories" grid (via `components/ContentFeed.tsx`) → The Weekly signup → Monthly Report + Tools. Styled by `app/(public)/homepage.css` on the reader palette in `public-theme.css` — see Design System below. |
+| `/` | `page.tsx` | Filter tabs → rotating lead stories beside a Fact Flow panel → scrolling "Sources we follow" ticker → "More stories" grid (via `components/ContentFeed.tsx`) → The Weekly signup → Monthly Report + Tools. Styled by `app/(public)/homepage.css` on the reader palette in `public-theme.css` — see Design System below. |
 | `/articles` | `articles/page.tsx` | All articles — server-side filters + pagination via URL params (`topic`, `impact`, `category`, `from`, `to`, `sort`, `page`) |
 | `/articles/[slug]` | `articles/[...slug]/page.tsx` | Article detail, 7-day ISR revalidation (see ISR write budget) |
 | `/intelligence` | `intelligence/page.tsx` | Signals dashboard + stats |
@@ -914,6 +914,13 @@ gradients/orbs/glassmorphism/marquees. Prefer flat surfaces + hairline borders o
 `app/(public)/public-theme.css` (Manrope display face). The old `.home-v1` scope in `style.css` is no longer
 rendered. Its look was calmed on 2026-11-26 at the owner's request, aiming for a quiet, Substack-like
 editorial feel. Keep these choices when touching it:
+- The lead spot is a carousel (`components/HeroCarousel.tsx`, 2026-12-29): the newest brief, analysis and report
+  (`loadLeadPosts()`), left out of the grid below. It is a native scroll-snap track that a browser timer scrolls every
+  7 s, so rotation costs no Vercel CPU or ISR writes. It pauses on hover/focus/out of view, stops once the reader
+  swipes or picks a dot, and never starts under reduced motion. Later slides' images load just before they show.
+  A filter shows one plain lead. Headline and summary are line-clamped and the desktop lead has a `min-height`, so
+  the image crop stays steady and keeps the 660×620 safe area of a 1536×1024 image: keep those together.
+  Checks: `tests/hero-carousel.browser.cjs`.
 - Headlines are weight 700 with light negative tracking, not 800 with tight tracking.
 - The lead story and story cards sit in quiet containers: `--surface` background, 1px `--border`, gentle
   rounding (16px lead, 12px cards; card images run flush to the card top). They were briefly bare paper

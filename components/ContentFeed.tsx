@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { ContentBadge } from './ContentBadge'
+import { HeroCarousel } from './HeroCarousel'
 import { HomeLogoTicker } from './HomeLogoTicker'
 import { CONTENT_TYPES, CONTENT_TAXONOMY, type ContentFilter, type ContentType } from '@/lib/contentTaxonomy'
 import type { FeedPage, FeedPost } from '@/lib/contentFeed'
@@ -61,18 +62,27 @@ function PostCard({ post }: { post: FeedPost }) {
   )
 }
 
-function LeadPost({ post }: { post: FeedPost | undefined }) {
+type LeadProps = {
+  post: FeedPost | undefined
+  /** Position in the carousel; only the first story is the page's h1 and its LCP image. */
+  index?: number
+  loadImage?: boolean
+}
+
+function LeadPost({ post, index = 0, loadImage = true }: LeadProps) {
   if (!post) return (
     <section className="editorial-home__lead">
       <h1>LocReport</h1>
       <p>Follow <Link href="/fact-flow">Fact Flow</Link> for the latest sourced news.</p>
     </section>
   )
+  const Heading = index === 0 ? 'h1' : 'h2'
+  const image = loadImage ? framedBox('editorial-home__image', post) : { className: 'editorial-home__image' }
   return (
-    <article className="editorial-home__lead" aria-label="Latest story">
+    <article className="editorial-home__lead" aria-label={index === 0 ? 'Latest story' : undefined}>
       <div className="editorial-home__lead-copy">
         <p className="editorial-home__label"><ContentBadge contentType={post.contentType} /></p>
-        <h1><Link href={post.href}>{post.title}</Link></h1>
+        <Heading className="editorial-home__headline"><Link href={post.href}>{post.title}</Link></Heading>
         {post.excerpt && <p className="editorial-home__summary">{post.excerpt}</p>}
         <p className="editorial-home__byline">
           {post.author && <>{post.author} · </>}
@@ -81,9 +91,9 @@ function LeadPost({ post }: { post: FeedPost | undefined }) {
         <Link className="editorial-home__read" href={post.href}>Read the {post.contentType}</Link>
       </div>
       {post.imageUrl && (
-        <Link href={post.href} aria-hidden="true" tabIndex={-1} {...framedBox('editorial-home__image', post)}>
+        <Link href={post.href} aria-hidden="true" tabIndex={-1} {...image}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={post.imageUrl} alt="" width={1120} height={700} fetchPriority="high" style={imageFrameStyle(post.imageFrame)} />
+          <img src={loadImage ? post.imageUrl : undefined} alt="" width={1120} height={700} fetchPriority={index === 0 ? 'high' : undefined} style={imageFrameStyle(post.imageFrame)} />
         </Link>
       )}
     </article>
@@ -92,11 +102,13 @@ function LeadPost({ post }: { post: FeedPost | undefined }) {
 
 type Props = {
   initial: FeedPage
+  /** Homepage only: the stories rotating in the lead spot while no filter is on. */
+  leads?: FeedPost[]
   archiveType?: ContentType
   companion?: ReactNode
 }
 
-export function ContentFeed({ initial, archiveType, companion }: Props) {
+export function ContentFeed({ initial, leads = [], archiveType, companion }: Props) {
   const [filter, setFilter] = useState<ContentFilter>(archiveType ?? 'all')
   const [feed, setFeed] = useState(initial)
   const [pending, setPending] = useState<ContentFilter | 'more' | null>(null)
@@ -188,7 +200,10 @@ export function ContentFeed({ initial, archiveType, companion }: Props) {
   }
 
   const featured = initialPage === 1 && !archiveType
-  const cards = featured ? feed.posts.slice(1) : feed.posts
+  const rotating = featured && filter === 'all' && leads.length > 1
+  // The feed is already newest first, so without the carousel its first post leads.
+  const leadIds = new Set((rotating ? leads : feed.posts.slice(0, 1)).map(post => post.id))
+  const cards = featured ? feed.posts.filter(post => !leadIds.has(post.id)) : feed.posts
   const showEmpty = !feed.posts.length && (!featured || filter !== 'all')
 
   return (
@@ -207,7 +222,11 @@ export function ContentFeed({ initial, archiveType, companion }: Props) {
       {featured && (
         <>
           <div className="editorial-home__opening">
-            <LeadPost post={feed.posts[0]} />
+            {rotating ? (
+              <HeroCarousel posts={leads}>
+                {(post, index, loadImage) => <LeadPost post={post} index={index} loadImage={loadImage} />}
+              </HeroCarousel>
+            ) : <LeadPost post={feed.posts[0]} />}
             {companion}
           </div>
           <HomeLogoTicker />

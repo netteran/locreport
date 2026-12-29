@@ -55,7 +55,7 @@ const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:3000'
       .evaluateAll(links => links.map(link => link.getAttribute('href')))
     assert.deepEqual(navHrefs, ['/briefs/', '/analysis/', '/fact-flow', '/reports/', '/locstock', '/directory'])
     assert.equal(await page.locator('.editorial-home__lead h1').innerText(), 'October 2026 Localization Industry Report', 'latest publication leads across all editorial formats')
-    assert.ok(await page.locator('.editorial-home__card').count() >= 6, 'feed retains articles spanning more than three publication days')
+    assert.ok(await page.locator('.editorial-home__card').count() >= 4, 'feed retains articles spanning more than three publication days')
     assert.ok((await page.locator('.editorial-home__card h3').allTextContents()).includes('Older high-impact analysis'))
     assert.equal(await page.locator('.impact-badge, .impact-dot, .briefing__signal-chip, .sidebar-signal').count(), 0)
     await page.getByRole('link', { name: 'A sourced industry announcement.', exact: true }).waitFor()
