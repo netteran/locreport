@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireAdmin, unauthorized } from '@/lib/adminAuth'
 import { createServiceClient } from '@/lib/supabase/server'
 import { feedUrl } from '@/lib/feedUrl'
 
 export async function GET() {
+  if (!(await requireAdmin())) return unauthorized()
   const supabase = createServiceClient()
   const { data, error } = await supabase
     .from('scraped_sources')
@@ -29,6 +31,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  if (!(await requireAdmin())) return unauthorized()
   const body = await req.json()
   const supabase = createServiceClient()
   const { data, error } = await supabase

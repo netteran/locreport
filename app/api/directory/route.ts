@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireAdmin, unauthorized } from '@/lib/adminAuth'
 import { createClient } from '@/lib/supabase/server'
 import { fetchDirectoryEntries } from '@/lib/directory'
 import { revalidateDirectorySurfaces } from '@/lib/revalidate'
@@ -9,6 +10,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  if (!(await requireAdmin())) return unauthorized()
   const supabase = await createClient()
   const body = await req.json()
 

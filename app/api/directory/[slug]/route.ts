@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requireAdmin, unauthorized } from '@/lib/adminAuth'
 import { createClient } from '@/lib/supabase/server'
 import { DIRECTORY } from '@/lib/data/directory'
 import { revalidateDirectorySurfaces } from '@/lib/revalidate'
@@ -22,6 +23,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ slu
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+  if (!(await requireAdmin())) return unauthorized()
   const { slug } = await params
   const supabase = await createClient()
   const body = await req.json()
@@ -68,6 +70,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ sl
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+  if (!(await requireAdmin())) return unauthorized()
   const { slug } = await params
   const supabase = await createClient()
 

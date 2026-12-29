@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server'
+import { requireAdmin, unauthorized } from '@/lib/adminAuth'
 import { createServiceClient } from '@/lib/supabase/server'
 
 // One-time fix: removes a fabricated "298 agencies" statistic hallucinated by
 // GPT-4o-mini during article generation. The original Vozo AI source used only
 // qualitative language ("agencies often engage in…"). After running, delete this file.
 export async function POST() {
+  if (!(await requireAdmin())) return unauthorized()
   const supabase = await createServiceClient()
 
   const { data: article, error: fetchError } = await supabase
