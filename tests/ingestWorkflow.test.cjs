@@ -31,6 +31,23 @@ test('collection errors cannot pass as a green zero-result job', () => {
   const quiet = execute('Run ingest', { processed: 0, skipped: 2, errors: [], complete: true })
   assert.equal(quiet.status, 0, quiet.stderr)
 })
+test('sites that refuse our server warn, but do not turn the run red', () => {
+  const blocked = 'HTTP 403 — the site refuses server requests (bot protection), not a wrong URL'
+  const ok = { name: 'Good', status: 'success', itemCount: 5 }, refused = { name: 'GALA', status: 'error', error: 'HTTP 403 from https://gala.test/' }
+  const feeds = results => execute('Refresh generated feeds', { processed: results.length, results,
+    succeeded: results.filter(r => r.status === 'success').length, failed: results.filter(r => r.status === 'error').length })
+  const partial = feeds([ok, refused])
+  assert.equal(partial.status, 0, partial.stderr)
+  assert.match(partial.stdout, /::warning::Sites refusing our server.*GALA/)
+  assert.equal(feeds([ok, refused, { name: 'Broken', status: 'error', error: 'HTTP 404' }]).status, 1)
+  assert.equal(feeds([refused]).status, 1)
+  const ingest = (errors, statuses) => execute('Run ingest', { processed: 0, skipped: 0, errors, source_results: statuses.map(status => ({ status })) })
+  const collected = ingest(['Cambridge – Language: ' + blocked], ['ok', 'error'])
+  assert.equal(collected.status, 0, collected.stderr)
+  assert.match(collected.stdout, /::warning::Sites refusing our server.*Cambridge – Language/)
+  assert.equal(ingest(['Cambridge: ' + blocked, 'CQ: HTTP 404'], ['ok', 'error', 'error']).status, 1)
+  assert.equal(ingest(['Cambridge: ' + blocked], ['error']).status, 1)
+})
 test('deferred work warns without treating ordinary extraction limits as failures', () => {
   const result = execute('Run ingest', { processed: 15, skipped: 0, errors: [], complete: false })
   assert.equal(result.status, 0, result.stderr)

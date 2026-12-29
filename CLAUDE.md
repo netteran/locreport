@@ -1419,7 +1419,7 @@ Sources line when the model omits it, as a courtesy rather than a publishing req
 
 ### Editorial titles and independent Fact Flow processing
 
-Source-based generation preserves a nonempty composition title in the draft title, H1 and slug. The AI title is used only when the brief title is blank. Scheduled ingest, podcast collection, event processing and suggestion refresh use explicit non-cancellation conditions so a failed feed refresh or ingest does not skip processing already saved evidence. Earlier failures remain visible in the workflow result.
+Source-based generation preserves a nonempty composition title in the draft title, H1 and slug. The AI title is used only when the brief title is blank. Scheduled ingest, podcast collection, event processing and suggestion refresh use explicit non-cancellation conditions so a failed feed refresh or ingest does not skip processing already saved evidence. Earlier failures remain visible in the workflow result. A site that answers HTTP 403 (it refuses our server, run after run) is only a `::warning::` since 2026-12-29, unless every feed or source failed; any other error still turns the run red.
 
 ### Article publication metadata types
 
