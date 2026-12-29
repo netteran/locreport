@@ -130,10 +130,13 @@ jobs:
             fi
           fi
           # A site that refuses our server (HTTP 403) stays blocked run after run, so it
-          # is a warning: a red run then means something new. All feeds failing is red.
+          # is a warning: a red run then means something new. "Too many requests"
+          # (HTTP 429) clears by itself, so it warns too. All feeds failing is red.
           BLOCKED="$(printf '%s' "$RESPONSE" | jq -r '[(.results // [])[] | select(.status=="error" and ((.error // "") | startswith("HTTP 403"))) | .name] | join(", ")')"
-          BROKEN="$(printf '%s' "$RESPONSE" | jq '[(.results // [])[] | select(.status=="error" and ((.error // "") | startswith("HTTP 403") | not))] | length')"
+          BROKEN="$(printf '%s' "$RESPONSE" | jq '[(.results // [])[] | select(.status=="error" and ((.error // "") | test("^HTTP (403|429)\\b") | not))] | length')"
+          LIMITED="$(printf '%s' "$RESPONSE" | jq -r '[(.results // [])[] | select(.status=="error" and ((.error // "") | startswith("HTTP 429"))) | .name] | join(", ")')"
           if [ -n "$BLOCKED" ]; then echo "::warning::Sites refusing our server (HTTP 403), previous feed kept: $BLOCKED"; fi
+          if [ -n "$LIMITED" ]; then echo "::warning::Too many requests (HTTP 429), previous feed kept until the next run: $LIMITED"; fi
           if [ "$FAILED" -gt 0 ] && { [ "$BROKEN" -gt 0 ] || [ "$(printf '%s' "$RESPONSE" | jq '.succeeded // 0')" -eq 0 ]; }; then
             echo "::error::$FAILED generated feed(s) failed; collection will still use available feeds."
             exit 1
@@ -147,14 +150,20 @@ jobs:
           if [ -n "${SOURCES:-}" ]; then TARGET="$TARGET?sources=$SOURCES"; fi
           RESPONSE="$(scripts/automation-call.sh "$TARGET")" || exit 1
           echo "$RESPONSE"
-          # Same rule as the feeds above: sites that refuse our server are a warning,
-          # unless no source could be read at all.
+          # Same rule as the feeds above: sites that refuse our server (403) or rate-limit
+          # it (429) are a warning, unless no source could be read at all.
           BLOCKED="$(printf '%s' "$RESPONSE" | jq -r '[(.errors // [])[] | select(contains(": HTTP 403 — the site refuses server requests"))] | map(split(": HTTP 403")[0]) | join(", ")')"
-          ERROR_COUNT="$(printf '%s' "$RESPONSE" | jq '[(.errors // [])[] | select(contains(": HTTP 403 — the site refuses server requests") | not)] | length')"
+          ERROR_COUNT="$(printf '%s' "$RESPONSE" | jq '[(.errors // [])[] | select(test(": HTTP 403 — the site refuses server requests|: HTTP 429$") | not)] | length')"
+          LIMITED="$(printf '%s' "$RESPONSE" | jq -r '[(.errors // [])[] | select(test(": HTTP 429$")) | sub(": HTTP 429$"; "")] | join(", ")')"
           READ_COUNT="$(printf '%s' "$RESPONSE" | jq '[(.source_results // [])[] | select(.status != "error")] | length')"
           if [ -n "$BLOCKED" ]; then
             echo "::warning::Sites refusing our server (HTTP 403), nothing collected from them: $BLOCKED"
-            if [ "$READ_COUNT" -eq 0 ]; then ERROR_COUNT="$(printf '%s' "$RESPONSE" | jq '.errors | length')"; fi
+          fi
+          if [ -n "$LIMITED" ]; then
+            echo "::warning::Too many requests (HTTP 429), the next run tries again: $LIMITED"
+          fi
+          if [ -n "$BLOCKED$LIMITED" ] && [ "$READ_COUNT" -eq 0 ]; then
+            ERROR_COUNT="$(printf '%s' "$RESPONSE" | jq '.errors | length')"
           fi
           if [ "$ERROR_COUNT" -gt 0 ]; then
             echo "::error::$ERROR_COUNT collection error(s); inspect errors and source_results above. Saved research will still be processed."
