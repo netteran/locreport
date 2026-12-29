@@ -1278,7 +1278,8 @@ A new job route must be added to `ROUTES` in `scripts/run-route.ts`. The weekly 
   deploys of other branches are unchanged.
 - `ignoreCommand` (`scripts/vercel-ignore-build.sh`) skips any build whose changes since the last deployment are
   only non-site files (`scripts/site-files.sh`: `.github/`, `tests/`, `docs/`, `supabase/`, `scripts/`, `*.md`).
-  Any doubt builds.
+  Any doubt builds. Production builds are never skipped (2026-12-29): they only start on purpose, and a redeploy of the
+  same commit is how a changed Vercel environment variable goes live. It used to end as "Canceled by Ignored Build Step".
 
 ## Deployment Notes
 
