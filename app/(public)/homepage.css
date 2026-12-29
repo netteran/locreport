@@ -19,10 +19,17 @@
     padding: 22px;
   }
   .editorial-home__opening .editorial-home__headline {
-    font-size: clamp(1.75rem, 2.75vw, 2.375rem);
+    font-size: clamp(1.625rem, 2.4vw, 2.125rem);
   }
   /* One height whichever story is up, so the image crop never depends on the title. */
-  .editorial-home__opening .editorial-home__lead { min-height: clamp(480px, 38vw, 548px); }
+  .editorial-home__opening .editorial-home__lead { min-height: 456px; }
+  /* Long facts would otherwise stretch the row, and the hero with it. */
+  .editorial-home__fact-flow .editorial-home__updates li p + p {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
 }
 .editorial-home__lead {
   display: grid;
@@ -54,7 +61,7 @@
 .editorial-home__headline {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 5;
+  -webkit-line-clamp: 4;
   overflow: hidden;
 }
 .editorial-home__summary {
@@ -162,6 +169,7 @@
 }
 .editorial-home__dot[aria-current]::before { width: 20px; background: var(--accent); opacity: 1; }
 @media (min-width: 691px) {
+  .editorial-home__opening .editorial-home__summary { -webkit-line-clamp: 2; }
   /* The controls take the foot of the copy column, beside the image. */
   .editorial-home__slide .editorial-home__lead-copy { padding-bottom: 44px; }
   .editorial-home__controls { position: absolute; left: clamp(20px, 3vw, 32px); bottom: 18px; }

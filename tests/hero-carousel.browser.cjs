@@ -101,6 +101,9 @@ const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:3000'
         link.textContent = 'Legacy mindsets, enterprise AI buying decisions, and dynamic orchestration in localization programmes across Europe'
       }
       for (const summary of document.querySelectorAll('.editorial-home__slide .editorial-home__summary')) summary.textContent = 'Localization leaders are reassessing where language expertise fits. '.repeat(6)
+      for (const fact of document.querySelectorAll('.editorial-home__updates li p + p a, .editorial-home__updates li p + p')) fact.textContent = 'A long sourced industry fact about localization. '.repeat(5)
+      const facts = document.querySelector('.editorial-home__updates')
+      while (facts.children.length < 3) facts.append(facts.lastElementChild.cloneNode(true))
     })
     for (const width of [1440, 1200, 1024, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 1000 })
@@ -121,6 +124,7 @@ const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:3000'
       console.log(width, JSON.stringify(seen))
       assert.equal(seen.overflow, false, `overflow at ${width}`)
       assert.ok(seen.slides.every(gap => gap >= 0), `controls overlap a story at ${width}`)
+      if (width >= 1024) assert.ok(seen.hero <= 460, `the hero grew to ${seen.hero}px at ${width}`)
       // A 1536x1024 image keeps its central 660x620 px safe area.
       const scale = Math.max(seen.image[0] / 1536, seen.image[1] / 1024)
       assert.ok(seen.image[0] / scale >= 660 && seen.image[1] / scale >= 620, `safe area is cut at ${width}`)

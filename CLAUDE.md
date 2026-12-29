@@ -918,8 +918,8 @@ editorial feel. Keep these choices when touching it:
   (`loadLeadPosts()`), left out of the grid below. It is a native scroll-snap track that a browser timer scrolls every
   7 s, so rotation costs no Vercel CPU or ISR writes. It pauses on hover/focus/out of view, stops once the reader
   swipes or picks a dot, and never starts under reduced motion. Later slides' images load just before they show.
-  A filter shows one plain lead. Headline and summary are line-clamped and the desktop lead has a `min-height`, so
-  the image crop stays steady and keeps the 660×620 safe area of a 1536×1024 image: keep those together.
+  A filter shows one plain lead. Headline, summary and Fact Flow sentences are line-clamped and the desktop lead has a
+  456px `min-height` (shorter at the owner's request), so the image crop stays steady (about 390×412 at 1440px) and keeps the 660×620 safe area of a 1536×1024 image: keep those together.
   Checks: `tests/hero-carousel.browser.cjs`.
 - Headlines are weight 700 with light negative tracking, not 800 with tight tracking.
 - The lead story and story cards sit in quiet containers: `--surface` background, 1px `--border`, gentle
