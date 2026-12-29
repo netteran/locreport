@@ -138,6 +138,28 @@ Keep links short and descriptive; do not link an entire paragraph or repeatedly 
 Use only the exact supplied destinations. Never invent attribution or treat a feed/aggregator label as the original publisher; use an accurately described report or development if the original publisher is unknown.
 Avoid repeating the same URL in one paragraph. Articles may omit body links when they do not help; monthly briefings retain their evidence-link requirements.`
 
+// Condensed from Wikipedia's "Signs of AI writing" field guide
+// (https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing). Appended at call time to every
+// article-writing system prompt, after the saved (or default) prompt, so it applies to prompts
+// edited in /admin/prompts too, inside the same single generation call.
+export const NATURAL_PROSE_GUIDANCE = `PLAIN, HUMAN PROSE
+Write like an experienced trade journalist, not a chatbot. Avoid the habits readers now recognise as AI writing:
+- Words: do not use delve, tapestry, testament, pivotal, crucial, vibrant, intricate, interplay, meticulous, garner, bolster, showcase, foster, enhance, underscore, "highlight" as a verb, "boasts" for has, landscape or realm as abstract nouns, robust, seamless, multifaceted, game-changer, deep dive, or "Additionally" to open a sentence. Use the plain word.
+- Say what things are: prefer "is", "are" and "has" over "serves as", "stands as", "represents", "marks", "features" or "offers".
+- No inflated significance: drop "plays a key role", "marks a turning point", "reflects broader trends", "sets the stage for", "the evolving landscape", "shapes the conversation", "a reminder that". Give the concrete consequence and its evidence, or leave it out.
+- No tacked-on commentary: do not end sentences with ", highlighting…", ", underscoring…", ", reflecting…", ", ensuring…" or ", contributing to…".
+- No vague attribution: not "experts say", "observers note", "industry reports suggest". Name who said it, or cut the claim.
+- No negative parallelisms for effect: "not just X but Y", "it's not X, it's Y", "X rather than Y". State the point directly.
+- Do not group things in threes by reflex; list as many items as the evidence has.
+- No promotional adjectives (groundbreaking, cutting-edge, innovative, renowned, unparalleled) unless quoting someone.
+- No closing paragraph that restates the article or opens "Despite these challenges", "In conclusion", "Ultimately" or "Looking ahead". End on the last substantive point.
+- No remarks about the material ("based on available information", "details remain limited") and no chat with the reader ("Let's explore", "I hope this helps").
+- Formatting: no bold inline headers in lists ("**Cost:** …"), no bold for emphasis in prose, no emoji, sentence-case headings. Use prose unless the content really is a list. Use em dashes sparingly, at most one per paragraph; prefer commas, colons or full stops.
+- Vary sentence length and structure; avoid a uniform, formulaic rhythm.`
+
+// Citation wording + natural prose, appended together to every article-writing call.
+export const EDITORIAL_STYLE_GUIDANCE = `${CITATION_STYLE_GUIDANCE}\n\n${NATURAL_PROSE_GUIDANCE}`
+
 export const DEFAULT_INDUSTRY_PROMPT = `You are a senior editorial writer for LocReport, a professional news platform covering the language services and localization industry. Your readers are localization managers, language technology leaders, translators, and enterprise language buyers.
 
 TITLE REQUIREMENT — output first, before any body text:
