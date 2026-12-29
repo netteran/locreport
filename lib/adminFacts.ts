@@ -17,13 +17,37 @@ export interface AdminFact {
   articles: { slug: string; href: string }[] | null
 }
 
-export async function loadAdminFacts(client: SupabaseClient): Promise<AdminFact[]> {
+export const FACT_STATUSES = ['pending', 'published', 'rejected', 'withdrawn'] as const
+export type FactFilter = AdminFact['status'] | 'all'
+export type FactCounts = Record<FactFilter, number>
+/** The last fact already loaded; the next page starts right after it. */
+export type FactCursor = Pick<AdminFact, 'created_at' | 'id'>
+/** Facts per request. The admin list pages through all of them; this is not a cap. */
+export const FACTS_PAGE_SIZE = 100
+
+/** Real totals per status, counted by the database rather than from the loaded rows. */
+export async function countAdminFacts(client: SupabaseClient): Promise<FactCounts> {
+  const totals = await Promise.all(FACT_STATUSES.map(async status => {
+    const { count, error } = await client.from('facts').select('id', { count: 'exact', head: true }).eq('status', status)
+    if (error || count === null) throw new Error(`Could not count Fact Flow facts: ${error?.message || 'no count returned'}`)
+    return count
+  }))
+  const [pending, published, rejected, withdrawn] = totals
+  return { pending, published, rejected, withdrawn, all: totals.reduce((sum, n) => sum + n, 0) }
+}
+
+export async function loadAdminFacts(client: SupabaseClient, { status = 'all', after }: { status?: FactFilter; after?: FactCursor } = {}): Promise<AdminFact[]> {
   // Read article links explicitly rather than depending on PostgREST's inferred
   // relationship (which can be ambiguous in installations with extra FKs).
-  const { data, error } = await client.from('facts')
+  let query = client.from('facts')
     .select('id,content,category,source_name,source_url,article_id,event_id,status,published_at,review_reason,created_at')
+  if (status !== 'all') query = query.eq('status', status)
+  // Keyset, not offset: publishing or deleting facts between pages must not skip rows.
+  if (after) query = query.or(`created_at.lt."${after.created_at}",and(created_at.eq."${after.created_at}",id.lt."${after.id}")`)
+  const { data, error } = await query
     .order('created_at', { ascending: false })
-    .limit(200)
+    .order('id', { ascending: false })
+    .limit(FACTS_PAGE_SIZE)
   if (error) {
     const migration = missingPublicationColumns(error) ||
       (['42703', 'PGRST204'].includes(error.code) && /review_reason/.test(error.message))

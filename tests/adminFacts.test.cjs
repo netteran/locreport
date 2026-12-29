@@ -4,7 +4,7 @@ const React = require('react')
 const { renderToStaticMarkup } = require('react-dom/server')
 const { load } = require('./fixtures/typescript.cjs')
 const schema = load('lib/researchSchema.ts')
-const { loadAdminFacts } = load('lib/adminFacts.ts', { '@/lib/researchSchema': schema })
+const { loadAdminFacts, countAdminFacts } = load('lib/adminFacts.ts', { '@/lib/researchSchema': schema })
 function client(results) {
   const calls = []
   return { calls, from(table) {
@@ -12,9 +12,10 @@ function client(results) {
     calls.push(call)
     const q = {
       select(value) { call.select = value; return q },
-      order() { return q }, limit() { return q },
+      order() { return q }, limit(n) { call.limit = n; return q },
+      eq(key, value) { call[key] = value; return q }, or(value) { call.or = value; return q },
       in(key, values) { call[key] = values; return q },
-      then(resolve, reject) { return Promise.resolve(results[table] || {data:[],error:null}).then(resolve, reject) }
+      then(resolve, reject) { const r = results[table]; return Promise.resolve(typeof r === 'function' ? r(call) : r || {data:[],error:null}).then(resolve, reject) }
     }
     return q
   } }
@@ -56,7 +57,7 @@ test('admin page displays loading failure instead of the empty-list component', 
   const { default: Page } = load('app/(public)/admin/fact-flow/page.tsx', {
     '@/lib/supabase/server': { createServiceClient: () => ({}) },
     '@/components/AdminOperations': { AdminOperations: () => null },
-    '@/lib/adminFacts': { loadAdminFacts: async () => { throw new Error('Could not load Fact Flow: database unavailable') } },
+    '@/lib/adminFacts': { countAdminFacts: async () => ({}), loadAdminFacts: async () => { throw new Error('Could not load Fact Flow: database unavailable') } },
     './FactFlowAdmin': { FactFlowAdmin: () => assert.fail('must not render an empty list on error') }
   })
   const html = renderToStaticMarkup(await Page())
@@ -66,7 +67,9 @@ test('admin page displays loading failure instead of the empty-list component', 
 })
 test('admin defaults to pending and keeps fact actions inside their card', () => {
   const { FactFlowAdmin } = load('app/(public)/admin/fact-flow/FactFlowAdmin.tsx')
-  const html = renderToStaticMarkup(React.createElement(FactFlowAdmin, { initialFacts: facts }))
+  const html = renderToStaticMarkup(React.createElement(FactFlowAdmin, { initialFacts: facts, initialCounts: { pending: 1, published: 1234, rejected: 0, withdrawn: 0, all: 1235 } }))
+  assert.match(html, /1,235 facts/)
+  assert.match(html, /published<span>1,234</)
   assert.match(html, /Funding announcement/)
   assert.ok(!html.includes('Published news'))
   assert.match(html, /aria-pressed="true"[^>]*>pending<span>/)
@@ -77,4 +80,17 @@ test('admin defaults to pending and keeps fact actions inside their card', () =>
   assert.match(card, /Publish fact/)
   assert.match(card, /Reject/)
   assert.match(card, /Edit/)
+})
+
+test('status totals are counted by the database, not capped by the loaded page', async () => {
+  const totals = { pending: 3, published: 1500, rejected: 400, withdrawn: 7 }
+  const counts = await countAdminFacts(client({ facts: call => ({ count: totals[call.status], error: null }) }))
+  assert.deepEqual(counts, { ...totals, all: 1910 })
+  await assert.rejects(countAdminFacts(client({ facts: { count: null, error: { message: 'timeout' } } })), /timeout/)
+})
+test('a later page is filtered by status and starts after the last loaded fact', async () => {
+  const db = client({ facts: { data: [], error: null } })
+  await loadAdminFacts(db, { status: 'rejected', after: { created_at: '2026-12-01T00:00:00+00:00', id: 'last' } })
+  assert.equal(db.calls[0].status, 'rejected')
+  assert.equal(db.calls[0].or, 'created_at.lt."2026-12-01T00:00:00+00:00",and(created_at.eq."2026-12-01T00:00:00+00:00",id.lt."last")')
 })

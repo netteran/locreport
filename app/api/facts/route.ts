@@ -3,7 +3,35 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { revalidateFactSurfaces } from '@/lib/revalidate'
 import { resolvePublicArticle } from '@/lib/articleLookup'
+import { countAdminFacts, FACT_STATUSES, loadAdminFacts, type FactFilter } from '@/lib/adminFacts'
 import { articleHref, type PostReference } from '@/lib/contentTaxonomy'
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+const TIMESTAMP = /^\d{4}-\d\d-\d\dT[\d:.]+(Z|[+-]\d\d:\d\d)$/
+
+/** One page of facts for /admin/fact-flow, plus the real totals per status. */
+export async function GET(req: NextRequest) {
+  if (!(await requireAdmin())) return unauthorized()
+  const params = req.nextUrl.searchParams
+  const status = params.get('status') ?? 'all'
+  const created_at = params.get('after')
+  const id = params.get('after_id')
+  if (status !== 'all' && !(FACT_STATUSES as readonly string[]).includes(status))
+    return NextResponse.json({ error: 'Unknown status' }, { status: 400 })
+  // Both values go into a PostgREST filter string, so accept only their exact shapes.
+  if ((created_at || id) && !(TIMESTAMP.test(created_at ?? '') && UUID.test(id ?? '')))
+    return NextResponse.json({ error: 'Invalid page cursor' }, { status: 400 })
+  try {
+    const svc = createServiceClient()
+    const [facts, counts] = await Promise.all([
+      loadAdminFacts(svc, { status: status as FactFilter, after: created_at && id ? { created_at, id } : undefined }),
+      countAdminFacts(svc),
+    ])
+    return NextResponse.json({ facts, counts })
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Could not load facts' }, { status: 500 })
+  }
+}
 
 export async function POST(req: NextRequest) {
   if (!(await requireAdmin())) return unauthorized()

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
-import type { AdminFact as Fact } from '@/lib/adminFacts'
+import { FACTS_PAGE_SIZE, type AdminFact as Fact, type FactCounts, type FactCursor, type FactFilter } from '@/lib/adminFacts'
 import { ShareActions } from '@/components/ShareActions'
 import { factShareText } from '@/lib/xShare'
 
@@ -413,12 +413,68 @@ function AddFactForm({ onAdded }: { onAdded: (fact: Fact) => void }) {
   )
 }
 
-export function FactFlowAdmin({ initialFacts }: { initialFacts: Fact[] }) {
+/** How far one filter's list has been loaded. `next` is null once nothing older is left. */
+type Loaded = Partial<Record<FactFilter, { next: FactCursor | null }>>
+
+function nextCursor(page: Fact[]): FactCursor | null {
+  const last = page.at(-1)
+  return last && page.length >= FACTS_PAGE_SIZE ? { created_at: last.created_at, id: last.id } : null
+}
+
+/** Same order as the query. Plain comparison keeps Postgres's microseconds, which Date drops. */
+function newestFirst(a: FactCursor, b: FactCursor): number {
+  if (a.created_at !== b.created_at) return a.created_at < b.created_at ? 1 : -1
+  return a.id === b.id ? 0 : a.id < b.id ? 1 : -1
+}
+
+/** `initialFacts` is the first page of pending facts; every other list loads when its filter is opened. */
+export function FactFlowAdmin({ initialFacts, initialCounts }: { initialFacts: Fact[]; initialCounts: FactCounts }) {
   const [facts, setFacts] = useState(initialFacts)
-  const [statusFilter, setStatusFilter] = useState('pending')
+  const [counts, setCounts] = useState(initialCounts)
+  const [loaded, setLoaded] = useState<Loaded>({ pending: { next: nextCursor(initialFacts) } })
+  const [loading, setLoading] = useState<FactFilter | null>(null)
+  const [loadError, setLoadError] = useState('')
+  const [statusFilter, setStatusFilter] = useState<FactFilter>('pending')
   const [publicationError, setPublicationError] = useState('')
   const [publishing, setPublishing] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
+
+  const position = loaded[statusFilter]
+  // Rows loaded through another filter can be older than this list has reached. Hold them
+  // back until it gets there, so the list never shows a gap.
+  const visible = facts
+    .filter((f) => (statusFilter === 'all' || f.status === statusFilter) &&
+      position && (!position.next || newestFirst(f, position.next) <= 0))
+    .sort(newestFirst)
+
+  async function loadPage(filter: FactFilter) {
+    const after = loaded[filter]?.next
+    const params = new URLSearchParams({ status: filter })
+    if (after) { params.set('after', after.created_at); params.set('after_id', after.id) }
+    setLoading(filter)
+    setLoadError('')
+    try {
+      const res = await fetch(`/api/facts?${params}`)
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Could not load facts')
+      const page: Fact[] = data.facts
+      const ids = new Set(page.map((f) => f.id))
+      setFacts((fs) => [...fs.filter((f) => !ids.has(f.id)), ...page])
+      setCounts(data.counts)
+      setLoaded((l) => ({ ...l, [filter]: { next: nextCursor(page) } }))
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : 'Could not load facts')
+    } finally {
+      setLoading(null)
+    }
+  }
+
+  function openFilter(filter: FactFilter) {
+    setStatusFilter(filter)
+    setSelected(new Set())
+    setLoadError('')
+    if (!loaded[filter]) void loadPage(filter)
+  }
 
   async function changeStatus(ids: string[], status: Fact['status']) {
     setPublishing(true)
@@ -431,6 +487,13 @@ export function FactFlowAdmin({ initialFacts }: { initialFacts: Fact[] }) {
           body: JSON.stringify({ status })
         })
         if (!r.ok) throw new Error((await r.json()).error)
+        const previous = facts.find((f) => f.id === id)?.status
+        if (previous) setCounts((c) => {
+          const next = { ...c }
+          next[previous]--
+          next[status]++
+          return next
+        })
         setFacts((fs) =>
           fs.map((f) =>
             f.id === id
@@ -449,10 +512,13 @@ export function FactFlowAdmin({ initialFacts }: { initialFacts: Fact[] }) {
 
   function handleAdded(fact: Fact) {
     setFacts((f) => [fact, ...f])
+    setCounts((c) => ({ ...c, all: c.all + 1, [fact.status]: c[fact.status] + 1 }))
   }
 
   function handleDeleted(id: string) {
+    const status = facts.find((x) => x.id === id)?.status
     setFacts((f) => f.filter((x) => x.id !== id))
+    if (status) setCounts((c) => ({ ...c, all: c.all - 1, [status]: c[status] - 1 }))
   }
 
   function handleSaved(id: string, content: string, source_url: string | null, source_name: string | null) {
@@ -484,7 +550,7 @@ export function FactFlowAdmin({ initialFacts }: { initialFacts: Fact[] }) {
         >
           Facts creation
         </h1>
-        <span style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>{facts.length} facts</span>
+        <span style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>{counts.all.toLocaleString('en-US')} facts</span>
       </div>
 
       <div style={{ marginBottom: 'var(--space-4)' }}>
@@ -492,15 +558,16 @@ export function FactFlowAdmin({ initialFacts }: { initialFacts: Fact[] }) {
       </div>
 
       <div className="fact-flow-filters" aria-label="Filter facts by status">
-        {['pending', 'published', 'rejected', 'withdrawn', 'all'].map((s) => (
+        {(['pending', 'published', 'rejected', 'withdrawn', 'all'] as const).map((s) => (
           <button
             className="border rounded px-3 py-1 text-sm"
             style={statusFilter === s ? { background: 'var(--accent)', color: '#fff' } : undefined}
             key={s}
-            onClick={() => { setStatusFilter(s); setSelected(new Set()) }}
+            disabled={loading !== null}
+            onClick={() => openFilter(s)}
             aria-pressed={statusFilter === s}
           >
-            {s}<span>{s === 'all' ? facts.length : facts.filter(f => f.status === s).length}</span>
+            {s}<span>{counts[s].toLocaleString('en-US')}</span>
           </button>
         ))}
       </div>
@@ -528,15 +595,14 @@ export function FactFlowAdmin({ initialFacts }: { initialFacts: Fact[] }) {
           {publicationError}
         </p>
       )}
-      {facts.length === 0 ? (
-        <p style={{ color: 'var(--muted)', fontSize: '0.9rem' }}>No facts yet.</p>
-      ) : !facts.some(f => statusFilter === 'all' || f.status === statusFilter) ? (
-        <p style={{ color: 'var(--muted)', fontSize: '0.9rem' }}>No {statusFilter} facts in this list.</p>
+      {loadError && <p role="alert" className="text-sm text-red-600">{loadError}</p>}
+      {!visible.length ? (
+        <p style={{ color: 'var(--muted)', fontSize: '0.9rem' }}>
+          {loading ? 'Loading facts…' : !position ? '' : counts.all === 0 ? 'No facts yet.' : `No ${statusFilter === 'all' ? '' : `${statusFilter} `}facts in this list.`}
+        </p>
       ) : (
         <div className="fact-flow-list">
-          {facts
-            .filter((f) => statusFilter === 'all' || f.status === statusFilter)
-            .map((fact) => (
+          {visible.map((fact) => (
               <article key={fact.id} className="fact-flow-card" aria-label={fact.content}>
                 <div className="fact-flow-card__header">
                   {fact.status === 'pending' && (
@@ -597,6 +663,14 @@ export function FactFlowAdmin({ initialFacts }: { initialFacts: Fact[] }) {
                 />
               </article>
             ))}
+        </div>
+      )}
+      {(position?.next || (!position && loadError)) && (
+        <div className="fact-flow-more">
+          {position && <span>Showing {visible.length.toLocaleString('en-US')} of {counts[statusFilter].toLocaleString('en-US')}</span>}
+          <button className="border rounded px-3 py-1 text-sm" disabled={loading !== null || publishing} onClick={() => loadPage(statusFilter)}>
+            {loading ? 'Loading…' : position ? 'Load more' : 'Try again'}
+          </button>
         </div>
       )}
     </div>

@@ -87,6 +87,8 @@ To reproduce a preview build against the unmigrated schema, start a fresh fixtur
 
 `PLAYWRIGHT_EXECUTABLE_PATH=/path/to/chromium node tests/admin-seven-areas.browser.cjs` checks the seven admin areas and compact daily dashboard, persistent fact content/source edits, the full-width directory, full source URLs, complete newsletter editing/preview, dry-run confirmation and mobile layouts against the isolated editorial fixture. Screenshots are saved under `work/admin-preview/`.
 
+With the fixture started as `FIXTURE_EXTRA_FACTS=450 node tests/fixtures/supabase.cjs`, `node tests/fact-flow-admin.browser.cjs` checks that `/admin/fact-flow` shows real totals and can page through every fact.
+
 
 ### Editorial article pitches
 
