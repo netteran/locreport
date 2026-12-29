@@ -165,7 +165,7 @@ vercel.json              — Build config + 301 redirects. No `crons` key: sched
 
 | Path | File | Notes |
 |---|---|---|
-| `/` | `page.tsx` | Filter tabs → rotating lead stories beside a Fact Flow panel → scrolling "Sources we follow" ticker → "More stories" grid (via `components/ContentFeed.tsx`) → The Weekly signup → Monthly Report + Tools. Styled by `app/(public)/homepage.css` on the reader palette in `public-theme.css` — see Design System below. |
+| `/` | `page.tsx` | Filter tabs → rotating lead stories beside a Fact Flow panel → scrolling sources ticker → "More stories" grid (via `components/ContentFeed.tsx`) → The Weekly signup → Monthly Report + Tools. Styled by `app/(public)/homepage.css` on the reader palette in `public-theme.css` — see Design System below. |
 | `/articles` | `articles/page.tsx` | All articles — server-side filters + pagination via URL params (`topic`, `impact`, `category`, `from`, `to`, `sort`, `page`) |
 | `/articles/[slug]` | `articles/[...slug]/page.tsx` | Article detail, 7-day ISR revalidation (see ISR write budget) |
 | `/intelligence` | `intelligence/page.tsx` | Signals dashboard + stats |
@@ -918,7 +918,8 @@ editorial feel. Keep these choices when touching it:
   (`loadLeadPosts()`), left out of the grid below. It is a native scroll-snap track that a browser timer scrolls every
   7 s, so rotation costs no Vercel CPU or ISR writes. It pauses on hover/focus/out of view, stops once the reader
   swipes or picks a dot, and never starts under reduced motion. Later slides' images load just before they show.
-  A filter shows one plain lead. Headline, summary and Fact Flow sentences are line-clamped and the desktop lead has a
+  A filter shows one plain lead; clicking the header or footer logo on the homepage clears it, back to the carousel and
+  all stories (`restartHome` in `ContentFeed.tsx`). Headline, summary and Fact Flow sentences are line-clamped and the desktop lead has a
   456px `min-height` (shorter at the owner's request), so the image crop stays steady (about 390×412 at 1440px) and keeps the 660×620 safe area of a 1536×1024 image: keep those together.
   Checks: `tests/hero-carousel.browser.cjs`.
 - Headlines are weight 700 with light negative tracking, not 800 with tight tracking.
@@ -930,7 +931,8 @@ editorial feel. Keep these choices when touching it:
   Tailwind pill classes from `lib/contentTaxonomy.ts` on the homepage only.
 - Filters are underline tabs. Load More is an outline pill. The Weekly is a centred block between
   hairlines with the one solid button. Monthly Report and Tools are unboxed columns under footer-style labels.
-- The sources line (`HomeLogoTicker`) scrolls slowly (120s loop) behind a static "Sources we follow" label.
+- The sources line (`HomeLogoTicker`) scrolls slowly (120s loop), with no label (removed 2026-12-29 at the
+  owner's request) and a tight 16px gap to "More stories".
   It was made static on 2026-11-26 and restored the same day at the owner's request: keep it moving.
 - The global `li a:not(…)` link rule in `style.css` stacks seven `:not()`s, so ordinary class selectors
   cannot turn off its underline. Homepage overrides use an ID (`:is(#tools)`, `:has(#home-fact-flow)`).

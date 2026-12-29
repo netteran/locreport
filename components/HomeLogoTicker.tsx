@@ -5,11 +5,10 @@ const LOGO_NAMES = [
   'Hugging Face','Mistral AI',
 ]
 
-/** A static label beside a slow, endlessly scrolling line of sources (two copies make the loop seamless). */
+/** A slow, endlessly scrolling line of the sources we follow (two copies make the loop seamless). */
 export function HomeLogoTicker() {
   return (
     <div className="home-logo-ticker" aria-hidden="true">
-      <span className="home-logo-ticker__label">Sources we follow</span>
       <div className="home-logo-ticker__viewport">
         <div className="home-logo-ticker__track">
           {[0, 1].map(copy => (

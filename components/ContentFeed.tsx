@@ -113,9 +113,11 @@ export function ContentFeed({ initial, leads = [], archiveType, companion }: Pro
   const [feed, setFeed] = useState(initial)
   const [pending, setPending] = useState<ContentFilter | 'more' | null>(null)
   const [error, setError] = useState('')
+  const [visit, setVisit] = useState(0)
   const activeRequest = useRef<AbortController | null>(null)
   const snapshots = useRef(new Map([[initial.page, initial]]))
   const initialPage = initial.page
+  const featured = initialPage === 1 && !archiveType
 
   useEffect(() => {
     if (archiveType) return () => activeRequest.current?.abort()
@@ -137,6 +139,27 @@ export function ContentFeed({ initial, leads = [], archiveType, companion }: Pro
       activeRequest.current?.abort()
     }
   }, [archiveType])
+
+  // The filters and Load More live in this component's state, so a logo link to
+  // "/" would leave them as they were. Start the homepage over instead.
+  useEffect(() => {
+    if (!featured) return
+    function restartHome(event: globalThis.MouseEvent) {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      if (!(event.target instanceof Element) || !event.target.closest('.site-logo, .footer-logo')) return
+      activeRequest.current?.abort()
+      setPending(null)
+      setError('')
+      setFilter('all')
+      setFeed(initial)
+      setVisit(count => count + 1)
+      updateCanonical(1)
+      window.scrollTo({ top: 0 })
+    }
+    // Capture: the link's own handler cancels the native event before it bubbles here.
+    document.addEventListener('click', restartHome, true)
+    return () => document.removeEventListener('click', restartHome, true)
+  }, [featured, initial])
 
   async function changeFilter(event: MouseEvent<HTMLAnchorElement>, type: ContentFilter) {
     if (!normalClick(event)) return
@@ -199,7 +222,6 @@ export function ContentFeed({ initial, leads = [], archiveType, companion }: Pro
     }
   }
 
-  const featured = initialPage === 1 && !archiveType
   const rotating = featured && filter === 'all' && leads.length > 1
   // The feed is already newest first, so without the carousel its first post leads.
   const leadIds = new Set((rotating ? leads : feed.posts.slice(0, 1)).map(post => post.id))
@@ -223,7 +245,7 @@ export function ContentFeed({ initial, leads = [], archiveType, companion }: Pro
         <>
           <div className="editorial-home__opening">
             {rotating ? (
-              <HeroCarousel posts={leads}>
+              <HeroCarousel key={visit} posts={leads}>
                 {(post, index, loadImage) => <LeadPost post={post} index={index} loadImage={loadImage} />}
               </HeroCarousel>
             ) : <LeadPost post={feed.posts[0]} />}

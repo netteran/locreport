@@ -359,21 +359,15 @@
   display: flex;
   align-items: center;
   min-height: 48px;
-  margin-block: 12px 8px;
+  margin-block: 12px 0;
   color: var(--muted);
 }
-.home-logo-ticker__label {
-  flex: none;
-  margin-right: var(--logo-gap);
-  font: 700 .72rem/1.2 var(--font-body);
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
+.home-logo-ticker + .editorial-home__below { margin-top: 16px; }
 .home-logo-ticker__viewport {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  mask-image: linear-gradient(to right, transparent, black 6%, black 92%, transparent);
+  mask-image: linear-gradient(to right, transparent, black 6%, black 94%, transparent);
 }
 .home-logo-ticker__track,
 .home-logo-ticker__group {
@@ -399,9 +393,6 @@
 @media (prefers-reduced-motion: reduce) {
   .home-logo-ticker__track { animation: none; }
   .editorial-home__dot::before { transition: none; }
-}
-@media (max-width: 560px) {
-  .home-logo-ticker__label { display: none; }
 }
 
 .content-filters, .content-pagination, .content-card-meta {
