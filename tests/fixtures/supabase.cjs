@@ -205,6 +205,15 @@ function createFixtureServer(schema = 'research', requests = []) {
   const newsletterNotes = new Map()
   const newsletterEditions = new Map()
   const factRows = [publicFact, independentFact, privateFact].map(f => ({...f}))
+  // Opt-in long list for the admin paging check: older facts, three per timestamp, so pages
+  // also have to split ties by id.
+  for (let i = 0; i < Number(process.env.FIXTURE_EXTRA_FACTS || 0); i++) factRows.push({
+    ...independentFact,
+    id: `11000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+    content: `Extra fact ${i}.`,
+    status: i % 5 === 0 ? 'rejected' : 'published',
+    created_at: new Date(Date.UTC(2026, 9, 1) - Math.floor(i / 3) * 3600000).toISOString().replace('.000Z', '+00:00')
+  })
   const articles = schema === 'taxonomy' ? taxonomyArticles
     : schema === 'editorial' ? editorialArticles
     : editorialArticles.filter(article => article.id === articleId)
@@ -267,6 +276,12 @@ function createFixtureServer(schema = 'research', requests = []) {
           .map(({ event_id, status, published_at, ...legacy }) => legacy)
       } else if (req.headers.apikey === 'fixture-service') {
         rows = factRows.filter(f => !url.searchParams.has('status') || f.status === url.searchParams.get('status').slice(3))
+          .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || (a.id < b.id ? 1 : -1))
+        total = rows.length
+        const cursor = url.searchParams.get('or')?.match(/^\(created_at\.lt\."([^"]+)",and\(created_at\.eq\."[^"]+",id\.lt\."([^"]+)"\)\)$/)
+        if (cursor) rows = rows.filter(f => Date.parse(f.created_at) < Date.parse(cursor[1]) ||
+          (Date.parse(f.created_at) === Date.parse(cursor[1]) && f.id < cursor[2]))
+        if (url.searchParams.has('limit')) rows = rows.slice(0, Number(url.searchParams.get('limit')))
       } else {
         if (
           url.searchParams.get('status') !== 'eq.published' &&
