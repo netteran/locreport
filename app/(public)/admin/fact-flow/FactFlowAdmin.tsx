@@ -438,6 +438,7 @@ export function FactFlowAdmin({ initialFacts, initialCounts }: { initialFacts: F
   const [publicationError, setPublicationError] = useState('')
   const [publishing, setPublishing] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [confirmingRejectAll, setConfirmingRejectAll] = useState(false)
 
   const position = loaded[statusFilter]
   // Rows loaded through another filter can be older than this list has reached. Hold them
@@ -447,8 +448,8 @@ export function FactFlowAdmin({ initialFacts, initialCounts }: { initialFacts: F
       position && (!position.next || newestFirst(f, position.next) <= 0))
     .sort(newestFirst)
 
-  async function loadPage(filter: FactFilter) {
-    const after = loaded[filter]?.next
+  async function loadPage(filter: FactFilter, fromStart = false) {
+    const after = fromStart ? null : loaded[filter]?.next
     const params = new URLSearchParams({ status: filter })
     if (after) { params.set('after', after.created_at); params.set('after_id', after.id) }
     setLoading(filter)
@@ -472,6 +473,7 @@ export function FactFlowAdmin({ initialFacts, initialCounts }: { initialFacts: F
   function openFilter(filter: FactFilter) {
     setStatusFilter(filter)
     setSelected(new Set())
+    setConfirmingRejectAll(false)
     setLoadError('')
     if (!loaded[filter]) void loadPage(filter)
   }
@@ -505,6 +507,32 @@ export function FactFlowAdmin({ initialFacts, initialCounts }: { initialFacts: F
       }
     } catch (e) {
       setPublicationError(String(e))
+    } finally {
+      setPublishing(false)
+    }
+  }
+
+  async function rejectAllPending() {
+    // Sorted newest first: anything newer than this row has not been on screen yet.
+    const through = visible[0]?.created_at
+    if (!through) return
+    setPublishing(true)
+    setPublicationError('')
+    try {
+      const res = await fetch('/api/facts', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reject_pending', through }),
+      })
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Could not reject the pending facts')
+      setFacts((fs) => fs.map((f) => (f.status === 'pending' && f.created_at <= through ? { ...f, status: 'rejected' } : f)))
+      setSelected(new Set())
+      setConfirmingRejectAll(false)
+      // Facts that were never loaded are rejected too, so the rejected list starts over when opened.
+      setLoaded(({ rejected: _stale, ...rest }) => rest)
+      await loadPage('pending', true)
+    } catch (e) {
+      setPublicationError(e instanceof Error ? e.message : 'Could not reject the pending facts')
     } finally {
       setPublishing(false)
     }
@@ -563,7 +591,7 @@ export function FactFlowAdmin({ initialFacts, initialCounts }: { initialFacts: F
             className="border rounded px-3 py-1 text-sm"
             style={statusFilter === s ? { background: 'var(--accent)', color: '#fff' } : undefined}
             key={s}
-            disabled={loading !== null}
+            disabled={loading !== null || publishing}
             onClick={() => openFilter(s)}
             aria-pressed={statusFilter === s}
           >
@@ -571,6 +599,23 @@ export function FactFlowAdmin({ initialFacts, initialCounts }: { initialFacts: F
           </button>
         ))}
       </div>
+      {statusFilter === 'pending' && visible.length > 0 && (
+        <div className="fact-flow-reject-all">
+          {confirmingRejectAll ? (
+            <>
+              <span>Reject all {counts.pending.toLocaleString('en-US')} pending facts? They move to Rejected; nothing is deleted.</span>
+              <button className="border rounded px-3 py-1" data-danger disabled={publishing} onClick={rejectAllPending}>
+                {publishing ? 'Rejecting…' : 'Yes, reject all'}
+              </button>
+              <button className="border rounded px-3 py-1" disabled={publishing} onClick={() => setConfirmingRejectAll(false)}>Cancel</button>
+            </>
+          ) : (
+            <button className="border rounded px-3 py-1" disabled={publishing || loading !== null} onClick={() => setConfirmingRejectAll(true)}>
+              Reject all pending
+            </button>
+          )}
+        </div>
+      )}
       {selected.size > 0 && (
         <div className="flex gap-2 mb-4 text-sm">
           <span>{selected.size} selected</span>

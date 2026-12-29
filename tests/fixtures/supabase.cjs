@@ -256,6 +256,15 @@ function createFixtureServer(schema = 'research', requests = []) {
       const id = (url.searchParams.get('id') || '').replace(/^eq\./,'')
       if (req.method === 'PATCH') {
         let body = ''; req.on('data', c => {body += c}); req.on('end', () => {
+          if (!id) {
+            // Bulk update: apply the same filters PostgREST would, and report how many rows matched.
+            const status = url.searchParams.get('status')?.slice(3), through = url.searchParams.get('created_at')?.replace(/^lte\./, '')
+            if (!status || !through) return reply({ message: 'Bulk fact updates need a filter' }, 400)
+            const hit = factRows.filter(f => f.status === status && Date.parse(f.created_at) <= Date.parse(through))
+            hit.forEach(f => Object.assign(f, JSON.parse(body)))
+            total = hit.length
+            return reply(null)
+          }
           const row = factRows.find(f => f.id === id); if(row) Object.assign(row,JSON.parse(body)); reply(null)
         }); return
       }
