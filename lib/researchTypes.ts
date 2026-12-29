@@ -1,5 +1,3 @@
-import type { EditorialPitch } from './editorialPitches'
-
 export interface SourceCandidate {
   id: string
   title: string
@@ -33,24 +31,19 @@ export interface EventDescriptor {
   topics: string[]
 }
 
-export interface StoryGroup {
-  pitch?: EditorialPitch | null
-  id: string
-  title: string
-  question: string
-  rationale: string
-  candidate_ids: string[]
-  dismissed: boolean
-  /** Earlier titles of this subject, from pitches merged into it. */
-  previous_titles?: string[] | null
-  updated_at?: string
-}
-
 export interface Composition {
   id: string
   title: string
-  angle: string
+  /** The one arguable sentence the article defends, always written by the editor. */
+  claim: string
+  /** The strongest case against the claim. */
+  counterargument: string
+  /** What the editor has seen first-hand. */
   personal_experience: string
+  /** Notes, quotes, figures or links the editor supplies; evidence on equal footing with the pool. */
+  own_evidence: string
+  /** Optional background notes. Older compositions hold their whole direction here. */
+  angle: string
   target_words: number
   status: 'editing' | 'generating' | 'ready' | 'published' | 'abandoned' | 'failed'
   draft_id: string | null

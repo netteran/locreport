@@ -53,7 +53,7 @@ const ids = [1, 2, 3].map(n => `70000000-0000-4000-8000-${String(n).padStart(12,
       auto_collect: true, recent_drafts: 0,
       podcast_config: i === 2 ? { ignore_before: '2026-11-01' } : null
     })) }))
-    await page.route('**/api/candidates', route => route.fulfill({ json: { candidates: [], groups: [], events: [], compositions: [] } }))
+    await page.route('**/api/candidates', route => route.fulfill({ json: { candidates: [], events: [], compositions: [] } }))
     await page.route('**/api/ingest*', route => {
       calls.push({ path: '/api/ingest', sources: new URL(route.request().url()).searchParams.get('sources') })
       const detail = { id: ids[0], name: 'RSS publisher 1', url: 'https://publisher1.example.test/feed', status: 'ok',
@@ -77,11 +77,11 @@ const ids = [1, 2, 3].map(n => `70000000-0000-4000-8000-${String(n).padStart(12,
       const body = route.request().postDataJSON()
       calls.push({ path: '/api/research/process', body })
       if (mode === 'blocked') return route.fulfill({ status: 503, json: { error: 'Apply migration 20261113_research_publications.sql' } })
-      return route.fulfill({ json: body.stage === 'groups' ? { ok: true } : {
+      return route.fulfill({ json: {
         action: ++batches === 1 ? 'processed' : 'idle', processed: 1, errors: []
       } })
     })
-    const complete = /Fact Flow processing complete; article suggestions refreshed\./
+    const complete = /Fact Flow processing complete\./
 
     // Dashboard manual ingest must not finish after collection alone.
     await page.goto(base + '/admin')
@@ -89,8 +89,8 @@ const ids = [1, 2, 3].map(n => `70000000-0000-4000-8000-${String(n).padStart(12,
     await ingestRow.getByRole('button', { name: 'Run', exact: true }).click()
     await ingestRow.getByRole('button', { name: 'Confirm', exact: true }).click()
     await ingestRow.getByText(complete).waitFor()
-    assert.deepEqual(calls.map(c => c.path), ['/api/ingest', '/api/research/process', '/api/research/process', '/api/research/process'])
-    assert.deepEqual(calls.slice(1).map(c => c.body), [{}, {}, { stage: 'groups' }])
+    assert.deepEqual(calls.map(c => c.path), ['/api/ingest', '/api/research/process', '/api/research/process'])
+    assert.deepEqual(calls.slice(1).map(c => c.body), [{}, {}])
     assert.equal(await ingestRow.getByText(/drafts? created/).count(), 0)
 
     // Individual RSS source and batch buttons run the same stages with their source scope.
@@ -101,7 +101,6 @@ const ids = [1, 2, 3].map(n => `70000000-0000-4000-8000-${String(n).padStart(12,
     await rssRow.getByText(complete).waitFor()
     assert.equal(calls[0].sources, ids[0])
     assert.deepEqual(calls[1].body, { source_ids: [ids[0]] })
-    assert.deepEqual(calls.at(-1).body, { stage: 'groups' })
 
     reset('quiet')
     await page.getByRole('combobox', { name: 'Batch', exact: true }).selectOption('1')
@@ -110,7 +109,6 @@ const ids = [1, 2, 3].map(n => `70000000-0000-4000-8000-${String(n).padStart(12,
     await page.waitForFunction(() => document.querySelectorAll('[role="status"]').length >= 2)
     assert.equal(calls[0].sources, ids.slice(0, 2).join(','))
     assert.deepEqual(calls[1].body, { source_ids: ids.slice(0, 2) })
-    assert.deepEqual(calls.at(-1).body, { stage: 'groups' })
     await page.getByText('Collection details · 1 source · 30 feed entries', { exact: true }).click()
     await page.getByText(/15 outside keywords/).waitFor()
     await page.getByRole('link', { name: 'https://publisher1.example.test/unusable-item', exact: true }).waitFor()
@@ -124,21 +122,15 @@ const ids = [1, 2, 3].map(n => `70000000-0000-4000-8000-${String(n).padStart(12,
     assert.equal(calls[0].source, ids[2])
     assert.equal(calls[1].path, '/api/podcasts/auto')
     assert.deepEqual(calls[2].body, { source_ids: [ids[2]] })
-    assert.deepEqual(calls.at(-1).body, { stage: 'groups' })
 
     // Resume already collected candidates without any collection request.
     reset()
     await page.goto(base + '/admin/candidates')
-    await page.getByRole('button', { name: 'Find related article suggestions', exact: true }).click()
+    await page.getByText('Maintenance', { exact: true }).click()
+    await page.getByRole('button', { name: 'Process saved sources', exact: true }).click()
     await page.getByText(complete).waitFor()
-    assert.equal(calls.length, 3)
+    assert.equal(calls.length, 2)
     assert.ok(calls.every(c => c.path === '/api/research/process'))
-
-    reset()
-    await page.getByRole('link', { name: 'Suggested articles', exact: true }).click()
-    await page.getByRole('button', { name: 'Refresh suggestions', exact: true }).click()
-    await page.getByText(complete).waitFor()
-    assert.deepEqual(calls.map(c => c.body), [{}, {}, { stage: 'groups' }])
 
     // A collection success followed by a migration failure stays visible as partial success.
     reset('blocked')
@@ -155,10 +147,10 @@ const ids = [1, 2, 3].map(n => `70000000-0000-4000-8000-${String(n).padStart(12,
     await ingestRow.getByRole('alert').waitFor()
     await ingestRow.getByText('Collection details · 1 source · 0 feed entries', { exact: true }).click()
     await ingestRow.getByText('HTTP 403 — test feed blocked', { exact: true }).waitFor()
-    assert.deepEqual(calls.map(c => c.path), ['/api/ingest', '/api/research/process', '/api/research/process', '/api/research/process'])
+    assert.deepEqual(calls.map(c => c.path), ['/api/ingest', '/api/research/process', '/api/research/process'])
     assert.equal(articleWrites.length, 0, articleWrites.join('\n'))
     assert.equal(errors.length, 0, errors.join('\n'))
-    console.log('Manual ingest browser checks passed: dashboard, source, batch, podcast, saved backlog, suggestions, migration errors and manual article boundary.')
+    console.log('Manual ingest browser checks passed: dashboard, source, batch, podcast, saved backlog, migration errors and manual article boundary.')
     await context.close()
   } finally {
     await browser.close()

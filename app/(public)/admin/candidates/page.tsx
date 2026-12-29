@@ -4,20 +4,17 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import type { SourceCandidate, StoryGroup, Composition } from '@/lib/researchTypes'
-import { filterCandidates, matchesAllTerms, publisherName, searchTerms } from '@/lib/candidateFilters'
+import type { SourceCandidate, Composition } from '@/lib/researchTypes'
+import { filterCandidates, publisherName, searchEvidence } from '@/lib/candidateFilters'
 import { ResearchProcessButton } from '@/components/ResearchProcessButton'
-import { pitchEditorialDirection } from '@/lib/compositionBrief'
 import { TopicsPanel } from './TopicsPanel'
 import { CANDIDATE_TABS, type CandidateTab } from '@/lib/adminNav'
 
-type SuggestionSource = Pick<SourceCandidate, 'id' | 'title' | 'source_url' | 'source_name' | 'status'>
 type Event = { id: string; headline: string; stage: string; review_required: boolean }
 // Each tab is its own entry in the Articles creation menu (lib/adminNav.ts), addressed by ?tab=.
 const TAB_TITLES: Record<CandidateTab, string> = {
   candidates: 'Evidence pool',
   topics: 'My topics',
-  groups: 'Suggested articles',
   compositions: 'In progress',
   events: 'Duplicate events',
 }
@@ -30,12 +27,9 @@ function CandidatesView() {
   const tab: CandidateTab = CANDIDATE_TABS.find(t => t === requestedTab) ?? 'candidates'
   const [data, setData] = useState<{
     candidates: SourceCandidate[]
-    groups: StoryGroup[]
-    suggestionSources?: SuggestionSource[]
-    grouped?: boolean
     events: Event[]
     compositions: Composition[]
-  }>({ candidates: [], groups: [], events: [], compositions: [] })
+  }>({ candidates: [], events: [], compositions: [] })
   const [query, setQuery] = useState(''),
     [status, setStatus] = useState('available'),
     [publisher, setPublisher] = useState(''),
@@ -47,10 +41,8 @@ function CandidatesView() {
     [busy, setBusy] = useState(false)
   const [mergeFrom, setMergeFrom] = useState(''),
     [mergeInto, setMergeInto] = useState('')
-  const [suggestionQuery, setSuggestionQuery] = useState(''),
-    [checkedSuggestions, setCheckedSuggestions] = useState<string[]>([]),
-    [confirmDismiss, setConfirmDismiss] = useState(false),
-    [regroupStatus, setRegroupStatus] = useState('')
+  const [found, setFound] = useState<SourceCandidate[]>([]),
+    [searching, setSearching] = useState(false)
   const load = useCallback(async () => {
     const r = await fetch('/api/candidates')
     const d = await r.json()
@@ -60,70 +52,36 @@ function CandidatesView() {
   useEffect(() => {
     load().catch((e) => setError(String(e)))
   }, [load])
+  // The page loads the latest 300 sources; a search also asks the server for older matches.
+  useEffect(() => {
+    if (query.trim().length < 2) { setFound([]); setSearching(false); return }
+    let current = true
+    setSearching(true)
+    const timer = setTimeout(async () => {
+      try {
+        const rows = await searchEvidence(query)
+        if (current) setFound(rows)
+      } catch (e) {
+        if (current) setError(e instanceof Error ? e.message : String(e))
+      } finally {
+        if (current) setSearching(false)
+      }
+    }, 300)
+    return () => { current = false; clearTimeout(timer) }
+  }, [query])
+  const pool = useMemo(() => {
+    const loaded = new Set(data.candidates.map(c => c.id))
+    return [...data.candidates, ...found.filter(c => !loaded.has(c.id))]
+  }, [data.candidates, found])
   const publishers = useMemo(
-    () => [...new Set(data.candidates.map(publisherName))].sort((a, b) => a.localeCompare(b)),
-    [data.candidates]
+    () => [...new Set(pool.map(publisherName))].sort((a, b) => a.localeCompare(b)),
+    [pool]
   )
   const invalidDates = !!dateFrom && !!dateTo && dateFrom > dateTo
   const visible = useMemo(
-    () => filterCandidates(data.candidates, { status, query, publisher, dateFrom, dateTo, sort }),
-    [data.candidates, status, query, publisher, dateFrom, dateTo, sort]
+    () => filterCandidates(pool, { status, query, publisher, dateFrom, dateTo, sort }),
+    [pool, status, query, publisher, dateFrom, dateTo, sort]
   )
-  const suggestions = useMemo(() => {
-    const sources = new Map([...data.candidates, ...(data.suggestionSources ?? [])].map(source => [source.id, source]))
-    return data.groups.map(group => ({
-      group,
-      candidates: group.candidate_ids.map(id => sources.get(id))
-        .filter((source): source is SuggestionSource => source?.status === 'available')
-    // Every open topic is listed, including one whose sources are all used or reserved for now.
-    })).sort((a, b) => (b.group.pitch?.score ?? 0) - (a.group.pitch?.score ?? 0))
-  }, [data.candidates, data.groups, data.suggestionSources])
-  const shownSuggestions = useMemo(() => {
-    if (!searchTerms(suggestionQuery).length) return suggestions
-    return suggestions.filter(({ group: g, candidates }) => matchesAllTerms([g.title, ...(g.previous_titles ?? []),
-      g.question, g.rationale, ...candidates.flatMap(c => [c.title, publisherName(c)])].join(' '), suggestionQuery))
-  }, [suggestions, suggestionQuery])
-  // Only checked rows the current search shows are dismissed, so a hidden selection never goes with them.
-  const selectedShown = shownSuggestions.filter(({ group }) => checkedSuggestions.includes(group.id)).map(({ group }) => group.id)
-  const allShownSelected = shownSuggestions.length > 0 && selectedShown.length === shownSuggestions.length
-  function toggleAllShown() {
-    const ids = shownSuggestions.map(({ group }) => group.id)
-    setCheckedSuggestions(current => allShownSelected
-      ? current.filter(id => !ids.includes(id))
-      : [...new Set([...current, ...ids])])
-    setConfirmDismiss(false)
-  }
-  /** Fold open suggestions into broad topics, one bounded server call at a time. */
-  async function regroup() {
-    setError('')
-    setBusy(true)
-    let merged = 0
-    try {
-      for (let call = 0; call < 30; call++) {
-        setRegroupStatus(`Grouping into broad topics… ${merged} merged so far`)
-        const r = await fetch('/api/research/process', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ stage: 'regroup' })
-        })
-        const d = await r.json()
-        if (!r.ok) throw new Error(d.error || 'Grouping failed')
-        merged += d.merged || 0
-        if (!d.remaining) {
-          setRegroupStatus(`Done: ${merged} ${merged === 1 ? 'suggestion' : 'suggestions'} merged into broader topics.`)
-          break
-        }
-      }
-      await load()
-    } catch (e) {
-      setRegroupStatus('')
-      setError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-  function toggleSuggestion(id: string) {
-    setCheckedSuggestions(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id])
-    setConfirmDismiss(false)
-  }
   async function run(action: () => Promise<void>) {
     setBusy(true)
     setError('')
@@ -144,11 +102,11 @@ function CandidatesView() {
     if (!r.ok) throw new Error((await r.json()).error)
     await load()
   }
-  async function combine(ids: string[], title = '', angle = '') {
+  async function startArticle(ids: string[]) {
     const r = await fetch('/api/compositions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ candidate_ids: ids, title, angle })
+      body: JSON.stringify({ candidate_ids: ids })
     })
     const d = await r.json()
     if (!r.ok) throw new Error(d.error)
@@ -158,9 +116,12 @@ function CandidatesView() {
     <div className="w-full space-y-5">
       <h1 className="text-2xl font-bold">{TAB_TITLES[tab]}</h1>
       {tab === 'candidates' && <p className="text-sm" style={{ color: 'var(--muted)' }}>
-        Keep useful evidence here until it fits an article. Related sources can contribute to suggested
-        articles, including several reports about the same event. Choose 1–8 sources when you are ready.
+        A library to search once you have a claim: look for the source that backs you up, the one that
+        contradicts you and the hard numbers. Select up to 8, or start from your claim and add them later.
       </p>}
+      {(tab === 'candidates' || tab === 'compositions') && (
+        <Button disabled={busy} onClick={() => run(() => startArticle([]))}>Start from your claim</Button>
+      )}
       {error && (
         <p role="alert" className="text-red-600 text-sm">
           {error}
@@ -168,13 +129,12 @@ function CandidatesView() {
       )}
       {tab === 'candidates' && (
         <>
-          <ResearchProcessButton label="Find related article suggestions" disabled={busy} onDone={load} />
           <p className="text-xs" style={{ color: 'var(--muted)' }}>Available sources stay in your evidence pool. Event matching does not need to be resolved before choosing sources for an article.</p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <label className="text-xs space-y-1">
               <span>Search</span>
               <Input aria-label="Search candidates" value={query}
-                onChange={(e) => setQuery(e.target.value)} placeholder="Titles, publishers or topics" />
+                onChange={(e) => setQuery(e.target.value)} placeholder="Search the whole pool, e.g. MTPE rates" />
             </label>
             <label className="text-xs space-y-1">
               <span>Original publisher</span>
@@ -213,7 +173,7 @@ function CandidatesView() {
           </div>
           {invalidDates && <p role="alert" className="text-sm text-red-600">The start date must be on or before the end date.</p>}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs" style={{ color: 'var(--muted)' }}>
-            <span role="status">{visible.length} of {data.candidates.length} loaded candidates · latest 300 collected · dates use original publication date</span>
+            <span role="status">{searching ? 'Searching the whole pool… ' : ''}{visible.length} {visible.length === 1 ? 'source' : 'sources'} shown · {query.trim().length >= 2 ? 'searching every collected source' : 'latest 300 collected; search to reach older ones'} · dates use original publication date</span>
             <Button size="xs" variant="ghost" onClick={() => {
               setQuery(''); setPublisher(''); setDateFrom(''); setDateTo(''); setStatus('available'); setSort('published-desc')
             }}>Reset filters</Button>
@@ -223,7 +183,7 @@ function CandidatesView() {
               <span>{selected.length} selected</span>
               <Button
                 disabled={busy || selected.length < 1 || selected.length > 8}
-                onClick={() => run(() => combine(selected))}
+                onClick={() => run(() => startArticle(selected))}
               >
                 {selected.length === 1 ? 'Create article' : 'Combine selected'}
               </Button>
@@ -362,163 +322,16 @@ function CandidatesView() {
                 )}
               </section>
             ))}
-            {!visible.length && <p className="p-4 text-sm">No matching source candidates. Try changing or resetting the filters.</p>}
+            {!visible.length && !searching && <p className="p-4 text-sm">No matching source candidates. Try changing or resetting the filters.</p>}
           </div>
+          <details className="text-sm">
+            <summary className="cursor-pointer" style={{ color: 'var(--muted)' }}>Maintenance</summary>
+            <p className="my-2 text-xs" style={{ color: 'var(--muted)' }}>Finish matching sources that are still pending and publish eligible Fact Flow items, without collecting anything new. Scheduled ingest does this on its own.</p>
+            <ResearchProcessButton disabled={busy} onDone={load} />
+          </details>
         </>
       )}
       {tab === 'topics' && <TopicsPanel />}
-      {tab === 'groups' && (
-        <>
-          <div className="flex flex-wrap items-start gap-3">
-            <ResearchProcessButton label="Refresh suggestions" disabled={busy} onDone={load} />
-            <Button variant="secondary" disabled={busy || data.grouped === false} onClick={regroup}>Group into broad topics</Button>
-          </div>
-          {regroupStatus && <p role="status" className="text-sm">{regroupStatus}</p>}
-          {data.grouped === false && (
-            <p role="alert" className="text-sm text-red-600">Suggestions are not grouped yet: apply Supabase migration 20261203_story_group_subjects.sql, then press Group into broad topics.</p>
-          )}
-          <p className="text-sm" style={{ color: 'var(--muted)' }}>Suggestions are broad topics that gather evidence over time; new sources are added to an existing topic, and a refresh opens at most one new topic. You choose the angle when you start writing. Open a title to see the latest angle, earlier angles and the supporting sources. <strong style={{ color: 'var(--text)' }}>{suggestions.length} open {suggestions.length === 1 ? 'topic' : 'topics'}</strong>, all listed below.</p>
-          {suggestions.length > 0 && (
-            <div className="flex flex-wrap items-center gap-3">
-              <Input
-                type="search"
-                aria-label="Search suggested articles"
-                placeholder="Search, e.g. cost+AI+hidden"
-                value={suggestionQuery}
-                onChange={e => { setSuggestionQuery(e.target.value); setConfirmDismiss(false) }}
-                className="min-w-0 flex-1 basis-60"
-              />
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={allShownSelected}
-                  ref={el => { if (el) el.indeterminate = selectedShown.length > 0 && !allShownSelected }}
-                  disabled={!shownSuggestions.length}
-                  onChange={toggleAllShown}
-                />
-                Select all {suggestionQuery.trim() ? 'results' : ''} ({shownSuggestions.length})
-              </label>
-              {!confirmDismiss ? (
-                <Button variant="ghost" disabled={busy || !selectedShown.length} onClick={() => setConfirmDismiss(true)}>
-                  Dismiss selected{selectedShown.length ? ` (${selectedShown.length})` : ''}
-                </Button>
-              ) : (
-                <span className="flex flex-wrap items-center gap-2 text-sm">
-                  Dismiss {selectedShown.length} {selectedShown.length === 1 ? 'suggestion' : 'suggestions'}?
-                  <Button
-                    disabled={busy}
-                    onClick={() => run(async () => {
-                      await patch({ group_ids: selectedShown })
-                      setCheckedSuggestions(current => current.filter(id => !selectedShown.includes(id)))
-                      setConfirmDismiss(false)
-                    })}
-                  >
-                    Yes, dismiss
-                  </Button>
-                  <Button variant="ghost" disabled={busy} onClick={() => setConfirmDismiss(false)}>Cancel</Button>
-                </span>
-              )}
-            </div>
-          )}
-          {suggestions.length > 0 && !shownSuggestions.length && (
-            <p className="text-sm">No suggestions match this search.</p>
-          )}
-          {shownSuggestions.length > 0 && <div className="border rounded-lg divide-y" style={{ borderColor: 'var(--border)' }}>
-          {shownSuggestions.map(({ group: g, candidates }) => {
-            const chosen = candidates.slice(0, 8)
-            return (
-            <div key={g.id} className="flex items-start gap-1 pl-3" style={{ borderColor: 'var(--border)' }}>
-            <input
-              type="checkbox"
-              className="mt-4 shrink-0"
-              aria-label={`Select ${g.title}`}
-              checked={checkedSuggestions.includes(g.id)}
-              onChange={() => toggleSuggestion(g.id)}
-            />
-            <details className="group/suggestion min-w-0 flex-1" style={{ borderColor: 'var(--border)' }}>
-              <summary className="flex cursor-pointer list-none items-baseline gap-3 px-3 py-3 [&::-webkit-details-marker]:hidden">
-                <span aria-hidden="true" className="shrink-0 text-xs transition-transform group-open/suggestion:rotate-90" style={{ color: 'var(--muted)' }}>▸</span>
-                <span className="min-w-0 flex-1 sm:flex sm:items-baseline sm:justify-between sm:gap-3">
-                <span className="block font-semibold">{g.title}</span>
-                <span className="mt-1 block shrink-0 text-xs sm:mt-0" style={{ color: 'var(--muted)' }}>
-                  {g.pitch?.stage === 'ready' ? 'Ready' : g.pitch ? 'Investigate' : 'Unassessed'}
-                  {g.pitch && <> · {g.pitch.score}/100</>} · {candidates.length} {candidates.length === 1 ? 'source' : 'sources'}
-                </span>
-                </span>
-              </summary>
-              <div className="space-y-3 px-4 pb-4 sm:pl-10">
-              {!!g.previous_titles?.length && (
-                <p className="text-xs" style={{ color: 'var(--muted)' }}>
-                  Angles suggested so far: {g.previous_titles.map(title => `“${title}”`).join(' · ')}
-                </p>
-              )}
-              <p>{g.question}</p>
-              <p className="text-sm" style={{ color: 'var(--muted)' }}>
-                {g.rationale}
-              </p>
-              {g.pitch ? (
-                <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                  {[
-                    ['Why now', g.pitch.why_now], ['Who it helps', g.pitch.audience],
-                    ['What makes it different', g.pitch.originality], ['What could challenge it', g.pitch.counterargument]
-                  ].map(([label, value]) => <div key={label}><dt className="font-medium">{label}</dt><dd style={{ color: 'var(--muted)' }}>{value}</dd></div>)}
-                  {g.pitch.missing_evidence.length > 0 && <div className="sm:col-span-2">
-                    <dt className="font-medium">Reporting needed</dt>
-                    <dd><ul className="list-disc pl-5">{g.pitch.missing_evidence.map((item, i) => <li key={i}>{item}</li>)}</ul></dd>
-                  </div>}
-                  <div className="sm:col-span-2 text-xs" style={{ color: 'var(--muted)' }}>
-                    <dt className="inline">Model assessments (0–5): </dt>
-                    <dd className="inline">reader value {g.pitch.scores.reader_value} · originality {g.pitch.scores.originality} · evidence {g.pitch.scores.evidence}. These are editorial judgments, not verified facts.</dd>
-                  </div>
-                </dl>
-              ) : <p className="text-xs" style={{ color: 'var(--muted)' }}>Earlier source-group suggestion; no editorial assessment yet. Refresh to discover new pitches.</p>}
-              <h3 className="text-sm font-medium">Supporting evidence</h3>
-              <ul className="text-sm space-y-1">
-                {candidates.map((c) => (
-                  <li key={c.id}>
-                    <a href={c.source_url} target="_blank" rel="noopener noreferrer" className="underline">{c.title}</a> · {publisherName(c)}
-                    {g.pitch?.source_contributions.find(item => item.candidate_id === c.id)?.contribution && <p style={{ color: 'var(--muted)' }}>{g.pitch.source_contributions.find(item => item.candidate_id === c.id)?.contribution}</p>}
-                  </li>
-                ))}
-              </ul>
-              {!candidates.length && <p className="text-xs" style={{ color: 'var(--muted)' }}>All of this topic’s sources are used or reserved right now. New evidence will be added here as it arrives.</p>}
-              {candidates.length !== g.candidate_ids.length && <p className="text-xs" style={{ color: 'var(--muted)' }}>Some supporting sources are no longer available and are left out. Refresh suggestions to reassess this pitch.</p>}
-              {candidates.length > chosen.length && <p className="text-xs" style={{ color: 'var(--muted)' }}>An article takes up to 8 sources; the first 8 are preselected and you can change them on the next screen.</p>}
-              <div className="flex flex-wrap gap-3">
-                <Button
-                  disabled={busy || !chosen.length}
-                  onClick={() =>
-                    run(() =>
-                      combine(
-                        chosen.map((c) => c.id),
-                        // The topic name is broad; start from the latest article angle, editable next.
-                        g.previous_titles?.[0] || g.title,
-                        pitchEditorialDirection(g, chosen)
-                      )
-                    )
-                  }
-                >
-                  Choose sources & direction
-                </Button>
-                <Button
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => run(() => patch({ group_id: g.id }))}
-                >
-                  Dismiss suggestion
-                </Button>
-              </div>
-              </div>
-            </details>
-            </div>
-            )
-          })}
-          </div>}
-          {!suggestions.length && (
-            <p className="text-sm">No available suggestions. Refresh suggestions to assess the collected evidence.</p>
-          )}
-        </>
-      )}
       {tab === 'compositions' &&
         data.compositions.map((c) => (
           <div key={c.id} className="border-b py-3">

@@ -25,21 +25,6 @@ const candidates = ids.map((id, i) => ({
   reserved_by: null,
   created_at: '2026-11-13T09:05:00Z'
 }))
-const readyPitch = {
-  id: 'ready-pitch', title: 'What enterprise buyers should verify', question: 'How should buyers evaluate the new workflow?',
-  rationale: 'Connect the launch with an immediate buyer decision.', candidate_ids: ids,
-  pitch: { stage: 'ready', why_now: 'A supplier announced a new workflow.', audience: 'Buyers evaluating a pilot.',
-    originality: 'Compare operational responsibilities with the launch promise.', counterargument: 'The workflow may already handle common exceptions.',
-    missing_evidence: [], source_contributions: ids.map((candidate_id, i) => ({ candidate_id, contribution: 'Documents workflow evidence ' + (i + 1) })),
-    scores: { reader_value: 4, originality: 4, evidence: 4 }, score: 80 }
-}
-const investigationPitch = { ...readyPitch, id: 'investigation-pitch', title: 'Who carries the hidden cost of language AI?',
-  question: 'Could lower unit prices increase operating costs?', rationale: 'The sources suggest a richer question about the work between a model and a dependable service.',
-  pitch: { ...readyPitch.pitch, stage: 'investigate', why_now: 'Pricing and workflow announcements create a useful tension.',
-    originality: 'Connect headline savings with evaluation work and exception handling.',
-    missing_evidence: ['Compare actual evaluation costs with a buyer.', 'Find evidence that could disprove the cost-shifting premise.'],
-    scores: { reader_value: 5, originality: 5, evidence: 2 }, score: 85 }
-}
 ;(async () => {
   const browser = await chromium.launch({
     headless: true,
@@ -156,19 +141,20 @@ const investigationPitch = { ...readyPitch, id: 'investigation-pitch', title: 'W
         position: i
       }))
     }
+    // Searching asks the server, which reaches sources older than the loaded page.
+    await page.route('**/api/candidates?q=*', (route) => {
+      const q = new URL(route.request().url()).searchParams.get('q').toLowerCase()
+      return route.fulfill({ json: { candidates: candidates.filter(c => c.title.toLowerCase().includes(q)) } })
+    })
+    let checkCalls = 0, verdict = 'arguable'
+    await page.route(`**/api/compositions/${compId}/check`, (route) => {
+      checkCalls++
+      return route.fulfill({ json: { verdict, reason: 'A buyer could disagree.', objection: 'Large buyers already have connectors.', question: 'Which buyers?', unread_links: [] } })
+    })
     await page.route('**/api/candidates', (route) =>
       route.fulfill({
         json: {
           candidates,
-          groups: [readyPitch, investigationPitch, { ...investigationPitch, id: 'stale-pitch', title: 'A pitch with unavailable evidence', candidate_ids: [ids[0], 'missing-source'] },
-            {
-              id: 'group',
-              title: 'A coherent article',
-              question: 'What should enterprise buyers verify?',
-              rationale: 'Two complementary sources',
-              candidate_ids: ids
-            }
-          ],
           events: [],
           compositions: []
         }
@@ -176,7 +162,7 @@ const investigationPitch = { ...readyPitch, id: 'investigation-pitch', title: 'W
     )
     await page.route('**/api/compositions', (route) => {
       const body = route.request().postDataJSON(), selected = body.candidate_ids
-      Object.assign(composition, { title: body.title || '', angle: body.angle || '', personal_experience: '', draft_id: null, status: 'editing' })
+      Object.assign(composition, { title: body.title || '', angle: body.angle || '', personal_experience: '', claim: '', counterargument: '', own_evidence: '', draft_id: null, status: 'editing' })
       composition.composition_sources = candidates.filter(c => selected.includes(c.id)).map((snapshot, i) => ({
         candidate_id: snapshot.id, snapshot, covered: false, position: i
       }))
@@ -219,17 +205,27 @@ const investigationPitch = { ...readyPitch, id: 'investigation-pitch', title: 'W
     assert.equal(await page.getByRole('button', { name: 'Save brief', exact: true }).isEnabled(), true)
     assert.equal(await page.getByRole('button', { name: 'Generate draft', exact: true }).isEnabled(), false)
     await page.getByRole('button', { name: 'Remove', exact: true }).click()
-    assert.equal(await page.getByRole('button', { name: 'Save brief', exact: true }).isEnabled(), false)
+    // With no source left, the editor's own evidence would be needed instead.
+    await page.getByText(/at least one source or your own evidence/).waitFor()
+    await page.getByLabel('Search the evidence pool').fill('Evidence source 1')
+    await page.getByRole('button', { name: 'Add Evidence source 1', exact: true }).click()
+    await page.getByLabel('Your claim').fill('Integration, not setup, is where buyers overspend.')
+    await page.getByLabel('Seen first-hand').fill('In my projects, integration needed more time than setup.')
     assert.equal(await page.getByRole('button', { name: 'Generate draft', exact: true }).isEnabled(), false)
-    await page.getByRole('combobox', { name: 'Add another source' }).selectOption(ids[0])
-    await page.getByLabel('Central question and editorial direction').fill('Explain what this one announcement means for buyers.')
-    await page.getByLabel('Your personal experience').fill('In my projects, integration needed more time than setup.')
+    await page.getByLabel('Best argument against you').fill('Large buyers already have connectors.')
     await page.getByRole('button', { name: 'Save brief', exact: true }).click()
     await page.getByText('Brief saved', { exact: true }).waitFor()
     assert.deepEqual(savedBrief.candidate_ids, [ids[0]])
     assert.match(savedBrief.personal_experience, /my projects/)
     assert.equal(generationCalls, 0)
+    // A weak claim stops once with the reason; pressing again goes ahead.
+    verdict = 'too_safe'
     await page.getByRole('button', { name: 'Generate draft', exact: true }).click()
+    await page.getByRole('heading', { name: /Too safe/ }).waitFor()
+    assert.equal(generationCalls, 0)
+    fs.mkdirSync('work/claim-first', { recursive: true })
+    await page.screenshot({ path: 'work/claim-first/checked.png', fullPage: true })
+    await page.getByRole('button', { name: 'Generate anyway', exact: true }).click()
     await page.waitForURL(`**/admin/drafts/${draftId}`)
     assert.equal(generationCalls, 1)
     await page.getByRole('button', { name: 'Approve & publish', exact: true }).waitFor()
@@ -243,14 +239,11 @@ const investigationPitch = { ...readyPitch, id: 'investigation-pitch', title: 'W
     await page.getByRole('button', { name: 'Combine selected' }).click()
     await page.getByRole('heading', { name: 'Create article', exact: true }).waitFor()
     assert.equal(generationCalls, 0)
-    await page
-      .getByLabel('Central question and editorial direction')
-      .fill('Explain integration trade-offs for enterprise buyers.')
-    await page
-      .getByLabel('Your personal experience')
-      .fill(
-        'In my own projects, workflow integration took more effort than the translation engine setup.'
-      )
+    verdict = 'arguable'
+    checkCalls = 0
+    await page.getByLabel('Your claim').fill('Integration costs more than the engine.')
+    await page.getByLabel('Seen first-hand').fill('In my own projects, workflow integration took more effort than the translation engine setup.')
+    await page.getByLabel('Best argument against you').fill('Connectors keep getting better.')
     await page.getByRole('button', { name: 'Save brief', exact: true }).click()
     await page.getByText('Brief saved', { exact: true }).waitFor()
     assert.equal(generationCalls, 0)
@@ -261,51 +254,23 @@ const investigationPitch = { ...readyPitch, id: 'investigation-pitch', title: 'W
     assert.equal(await page.locator('.digest-popup__overlay').count(), 0)
     await page.getByRole('button', { name: 'Approve & publish', exact: true }).waitFor()
     assert.equal(await page.locator('#edit-fact').count(), 0)
-    // Either pitch opens the complete saved brief and requires an explicit draft action.
-    fs.mkdirSync('work/investigation-preview', { recursive: true })
-    for (const pitch of [readyPitch, investigationPitch]) {
-      generationCalls = 0
-      await page.goto(base + '/admin/candidates')
-      await page.getByRole('link', { name: 'Suggested articles', exact: true }).click()
-      // The list shows titles only; opening one reveals its brief, evidence and actions.
-      const suggestion = title => page.locator('details').filter({ has: page.locator('summary', { hasText: title }) })
-      await suggestion(readyPitch.title).waitFor()
-      await suggestion(investigationPitch.title).waitFor()
-      assert.equal(await page.getByText(readyPitch.question, { exact: true }).isVisible(), false)
-      const card = suggestion(pitch.title)
-      await card.locator('summary').click()
-      await card.getByText(pitch.question, { exact: true }).waitFor()
-      if (pitch.pitch.stage === 'investigate') {
-        const stale = suggestion('A pitch with unavailable evidence')
-        await stale.locator('summary').click()
-        await stale.getByText(/no longer available and are left out/).waitFor()
-        assert.equal(await stale.getByRole('button', { name: 'Choose sources & direction', exact: true }).isDisabled(), false)
-        await page.screenshot({ path: 'work/investigation-preview/suggested-investigations.png', fullPage: true })
-      }
-      await card.getByRole('button', { name: 'Choose sources & direction', exact: true }).click()
-      await page.getByRole('heading', { name: 'Create article', exact: true }).waitFor()
-      assert.equal(generationCalls, 0)
-      const direction = page.getByLabel('Central question and editorial direction')
-      const original = await direction.inputValue()
-      for (const text of [pitch.question, pitch.rationale, pitch.pitch.why_now, pitch.pitch.audience, pitch.pitch.originality, pitch.pitch.counterargument, ...pitch.pitch.missing_evidence, ...pitch.pitch.source_contributions.map(s => s.contribution)]) assert.ok(original.includes(text), text)
-      if (pitch.pitch.stage === 'investigate') assert.match(original, /unresolved reporting, not an established conclusion/)
-      const edited = original + '\n\nScope: explain what the selected evidence supports and what remains an open question.'
-      await direction.fill(edited)
-      await page.getByRole('button', { name: 'Save brief', exact: true }).click()
-      await page.getByText('Brief saved', { exact: true }).waitFor()
-      assert.equal(savedBrief.angle, edited)
-      assert.deepEqual(savedBrief.candidate_ids, ids)
-      await page.reload()
-      await page.getByRole('heading', { name: 'Selected sources (2/8)', exact: true }).waitFor()
-      assert.equal(await direction.inputValue(), edited)
-      assert.equal(generationCalls, 0)
-      if (pitch.pitch.stage === 'investigate') await page.screenshot({ path: 'work/investigation-preview/investigation-brief.png', fullPage: true })
-      await page.getByRole('button', { name: 'Generate draft', exact: true }).click()
-      await page.waitForURL(`**/admin/drafts/${draftId}`)
-      await page.getByRole('button', { name: 'Approve & publish', exact: true }).waitFor()
-      assert.equal(generationCalls, 1)
-      assert.equal(await page.getByLabel('Title', { exact: true }).inputValue(), pitch.title)
-    }
+    assert.equal(checkCalls, 1, 'an arguable claim goes straight on to the draft')
+    // An article can start from the claim alone, with the editor's own evidence and no source.
+    generationCalls = 0
+    await page.goto(base + '/admin/candidates?tab=compositions')
+    await page.getByRole('button', { name: 'Start from your claim', exact: true }).click()
+    await page.getByRole('heading', { name: 'Selected sources (0/8)', exact: true }).waitFor()
+    await page.screenshot({ path: 'work/claim-first/empty.png', fullPage: true })
+    await page.getByLabel('Your claim').fill('The 80% saving is a sales number.')
+    await page.getByLabel('Seen first-hand').fill('A client budget shrank far less once review was added.')
+    await page.getByLabel('Best argument against you').fill('Low-risk content is never reviewed.')
+    assert.equal(await page.getByRole('button', { name: 'Generate draft', exact: true }).isEnabled(), false)
+    await page.getByLabel('Your own evidence').fill('Budget notes: 15.7% saved over the year.')
+    await page.getByRole('button', { name: 'Generate draft', exact: true }).click()
+    await page.waitForURL(`**/admin/drafts/${draftId}`)
+    assert.equal(generationCalls, 1)
+    assert.deepEqual(savedBrief.candidate_ids, [])
+    assert.match(savedBrief.own_evidence, /15.7%/)
     // Public wire entries lead to their published analysis and keep original attribution.
     await page.goto(base + '/fact-flow')
     await page
@@ -333,7 +298,7 @@ const investigationPitch = { ...readyPitch, id: 'investigation-pitch', title: 'W
     assert.equal(await page.getByRole('link', { name: 'Original source ↗', exact: true }).getAttribute('href'), 'https://example.test/announcement')
     assert.equal(errors.length, 0, errors.join('\n'))
     console.log(
-      'Browser checks passed: single/multiple sources, ready and investigation pitches → complete saved/reloaded briefs → explicit pending drafts, unavailable-source guard, manual publication boundary and sourced Fact Flow.'
+      'Browser checks passed: single/multiple/no sources, required claim fields, claim check → explicit pending drafts, manual publication boundary and sourced Fact Flow.'
     )
     await context.close()
   } finally {

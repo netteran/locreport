@@ -1,7 +1,7 @@
 export interface AdminLink { href: string; label: string; description: string }
 export const ADMIN_LINKS: AdminLink[] = [
   { href: '/admin', label: 'Dashboard', description: 'Feed generation, ingest and market updates' },
-  { href: '/admin/candidates', label: 'Articles creation', description: 'Sources, evidence, suggestions, drafts and published articles' },
+  { href: '/admin/candidates', label: 'Articles creation', description: 'Sources, evidence, topics, drafts and published articles' },
   { href: '/admin/fact-flow', label: 'Facts creation', description: 'Create, edit and publish Fact Flow items' },
   { href: '/admin/weekly', label: 'Weekly newsletter', description: 'Edit the complete edition, preview and send' },
   { href: '/admin/monthly', label: 'Monthly brief', description: 'Generate, review and publish the monthly briefing' },
@@ -14,22 +14,21 @@ export const ADMIN_LINKS: AdminLink[] = [
  * ordinary links here (`?tab=`), so one menu covers every page and tab. URLs are unchanged.
  */
 export interface ArticleStage { label: string; links: AdminLink[] }
-export const CANDIDATE_TABS = ['candidates', 'topics', 'groups', 'compositions', 'events'] as const
+export const CANDIDATE_TABS = ['candidates', 'topics', 'compositions', 'events'] as const
 export type CandidateTab = typeof CANDIDATE_TABS[number]
 export const candidateTabHref = (tab: CandidateTab) => tab === 'candidates' ? '/admin/candidates' : `/admin/candidates?tab=${tab}`
 export const ARTICLE_STAGES: ArticleStage[] = [
   { label: 'Collect', links: [
     { href: '/admin/sources', label: 'Sources', description: 'Feeds and podcasts that ingest reads' },
     { href: '/admin/scraped-feeds', label: 'Generated feeds', description: 'Feeds built from sites without RSS' },
-    { href: candidateTabHref('candidates'), label: 'Evidence pool', description: 'Collected sources waiting to be used' },
+    { href: candidateTabHref('candidates'), label: 'Evidence pool', description: 'Searchable library of collected sources' },
     { href: candidateTabHref('events'), label: 'Duplicate events', description: 'Merge events reported more than once' },
   ] },
   { label: 'Plan', links: [
-    { href: candidateTabHref('groups'), label: 'Suggested articles', description: 'Broad topics proposed from the evidence' },
     { href: candidateTabHref('topics'), label: 'My topics', description: 'Your own topics, gathering evidence' },
   ] },
   { label: 'Write', links: [
-    { href: candidateTabHref('compositions'), label: 'In progress', description: 'Articles being written from chosen sources' },
+    { href: candidateTabHref('compositions'), label: 'In progress', description: 'Articles being written from your claims' },
     { href: '/admin/compose', label: 'Compose from material', description: 'Write from material you supply' },
     { href: '/admin/direct', label: 'Add finished article', description: 'Enter an article that is already written' },
   ] },

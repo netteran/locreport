@@ -2,7 +2,7 @@
 
 | Format | Public archive | Editorial scope | Reading time |
 | --- | --- | --- | --- |
-| Industry Brief | `/briefs/` | One appointment, launch, event, or other development in 200–450 words. | 1–2 min |
+| Industry Brief | `/briefs/` | One appointment, launch, event, or other development in up to 450 words, as short as the news allows. | 1–2 min |
 | Loc Analysis | `/analysis/` | Evidence synthesis, technical breakdowns, or strategic commentary focused on market implications. Aim for 600–1,500+ words. | 4–8 min |
 | Monthly Report | `/reports/` | Recurring evidence-backed roundups, benchmarks, and datasets. | 6+ min |
 

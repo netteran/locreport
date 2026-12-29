@@ -68,7 +68,8 @@ export async function approveDraft(
       const {data:sources,error}=await supabase.from('composition_sources').select('snapshot').eq('composition_id',draft.composition_id)
       if(error)throw new Error(error.message)
       const urls=(sources||[]).map(s=>s.snapshot.source_url as string)
-      validateSourceCitations(content,urls)
+      // An article can rest on the editor's own evidence alone, with no source from the pool.
+      if(urls.length)validateSourceCitations(content,urls)
       // Selected evidence remains attached independently of optional body citations.
       coveredUrls=urls
     }

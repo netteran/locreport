@@ -22,41 +22,30 @@ function responses(t, queue) {
   return calls
 }
 
-test('manual processing drains matching batches before refreshing article suggestions', async (t) => {
+test('manual processing drains matching batches', async (t) => {
   const calls = responses(t, [
     { action: 'processed', processed: 6, errors: [] },
-    { action: 'idle', processed: 2, errors: [] },
-    { ok: true }
+    { action: 'idle', processed: 2, errors: [] }
   ])
   const progress = []
   const result = await runResearchPipeline({ onProgress: (message) => progress.push(message) })
-  assert.deepEqual(result, { processed: 8, processingComplete: true, suggestionsRefreshed: true, errors: [] })
-  assert.deepEqual(calls.map(c => c.body), [{}, {}, { stage: 'groups' }])
-  assert.match(progress.at(-1), /suggestions/)
+  assert.deepEqual(result, { processed: 8, processingComplete: true, errors: [] })
+  assert.deepEqual(calls.map(c => c.body), [{}, {}])
+  assert.match(progress.at(-1), /batch 2/)
 })
 
-test('individual source and batch runs keep fact processing scoped; suggestions combine across sources', async (t) => {
-  const calls = responses(t, [
-    { action: 'idle', processed: 1, errors: [] }, { ok: true }
-  ])
+test('individual source and batch runs keep fact processing scoped', async (t) => {
+  const calls = responses(t, [{ action: 'idle', processed: 1, errors: [] }])
   const sourceIds = ['10000000-0000-4000-8000-000000000001']
   await runResearchPipeline({ sourceIds })
-  assert.deepEqual(calls.map(c => c.body), [{ source_ids: sourceIds }, { stage: 'groups' }])
+  assert.deepEqual(calls.map(c => c.body), [{ source_ids: sourceIds }])
 })
 
-test('saved work and suggestions are processed even when no new candidates were collected', async (t) => {
-  const calls = responses(t, [{ action: 'idle', processed: 0, errors: [] }, { ok: true }])
+test('saved work is processed even when no new candidates were collected, and errors stay visible', async (t) => {
+  responses(t, [{ action: 'idle', processed: 0, errors: ['candidate requires retry'] }])
   const result = await runResearchPipeline()
-  assert.equal(calls.length, 2)
   assert.equal(result.processingComplete, true)
-  assert.equal(result.suggestionsRefreshed, true)
-})
-
-test('candidate errors remain visible while successful evidence still reaches suggestions', async (t) => {
-  responses(t, [{ action: 'idle', processed: 2, errors: ['candidate requires retry'] }, { ok: true }])
-  const result = await runResearchPipeline()
   assert.deepEqual(result.errors, ['candidate requires retry'])
-  assert.equal(result.suggestionsRefreshed, true)
 })
 
 test('missing migration or lost authorization stops processing with the server explanation', async (t) => {
@@ -65,41 +54,27 @@ test('missing migration or lost authorization stops processing with the server e
   )])
   const result = await runResearchPipeline()
   assert.equal(result.processingComplete, false)
-  assert.equal(result.suggestionsRefreshed, false)
   assert.match(result.errors[0], /20261113_research_publications.sql/)
   assert.equal(calls.length, 1)
 })
 
-test('suggestion failure preserves completed fact processing and reports the failed stage', async (t) => {
-  responses(t, [
-    { action: 'idle', processed: 3, errors: [] },
-    () => Response.json({ error: 'Model rate limit' }, { status: 429 })
-  ])
-  const result = await runResearchPipeline()
-  assert.equal(result.processingComplete, true)
-  assert.equal(result.suggestionsRefreshed, false)
-  assert.match(result.errors[0], /Article suggestions: Model rate limit/)
-})
-
 test('event lock contention stops polling and leaves an explicit resume message', async (t) => {
-  const calls = responses(t, [{ action: 'processed', processed: 0, errors: [] }, { ok: true }])
+  const calls = responses(t, [{ action: 'processed', processed: 0, errors: [] }])
   const result = await runResearchPipeline()
   assert.equal(result.processingComplete, false)
   assert.match(result.errors[0], /Another run/)
-  assert.equal(calls.length, 2)
+  assert.equal(calls.length, 1)
 })
 
-test('a large backlog is bounded, refreshes ready suggestions and is never reported as complete', async (t) => {
+test('a large backlog is bounded and is never reported as complete', async (t) => {
   const calls = responses(t, [
-    ...Array.from({ length: 20 }, () => ({ action: 'processed', processed: 6, errors: [] })),
-    { ok: true }
+    ...Array.from({ length: 20 }, () => ({ action: 'processed', processed: 6, errors: [] }))
   ])
   const result = await runResearchPipeline()
   assert.equal(result.processed, 120)
   assert.equal(result.processingComplete, false)
-  assert.equal(result.suggestionsRefreshed, true)
   assert.match(result.errors[0], /More sources remain/)
-  assert.equal(calls.length, 21)
+  assert.equal(calls.length, 20)
 })
 
 test('platform HTML timeouts remain readable and recoverable', async (t) => {
@@ -109,10 +84,8 @@ test('platform HTML timeouts remain readable and recoverable', async (t) => {
   assert.equal(result.processingComplete, false)
 })
 
-
-test('article-only failures do not label successful Fact Flow processing as faulty', () => {
-  assert.equal(researchRunSummary({ processingComplete: true, suggestionsRefreshed: false,
-    errors: ['Article suggestions: Critique failed'] }), 'Fact Flow processing complete; article suggestions not refreshed.')
-  assert.match(researchRunSummary({ processingComplete: true, suggestionsRefreshed: false,
-    errors: ['Candidate failed', 'Article suggestions: Critique failed'] }), /Fact Flow processing finished with issues/)
+test('the summary says whether processing finished cleanly', () => {
+  assert.equal(researchRunSummary({ processingComplete: true, errors: [] }), 'Fact Flow processing complete.')
+  assert.equal(researchRunSummary({ processingComplete: true, errors: ['Candidate failed'] }), 'Fact Flow processing finished with issues.')
+  assert.equal(researchRunSummary({ processingComplete: false, errors: [] }), 'Fact Flow processing incomplete.')
 })

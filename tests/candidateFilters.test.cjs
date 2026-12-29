@@ -34,7 +34,7 @@ test('sorts by publication or collection and leaves undated publications last', 
   assert.deepEqual(candidates.map(c => c.id), ['early', 'late', 'unknown', 'used'])
 })
 
-test('suggestion search takes + or spaces between keywords and needs every one', () => {
+test('evidence search takes + or spaces between keywords and needs every one', () => {
   const text = 'The hidden cost of AI translation — Slator'
   assert.deepEqual(searchTerms(' cost+AI  hidden+ '), ['cost', 'ai', 'hidden'])
   assert.equal(matchesAllTerms(text, 'cost+AI+hidden'), true)
@@ -44,10 +44,37 @@ test('suggestion search takes + or spaces between keywords and needs every one',
   assert.equal(matchesAllTerms(text, '+'), true)
 })
 
-test('suggestion search matches at word starts, not inside words', () => {
+test('evidence search matches at word starts, not inside words', () => {
   assert.equal(matchesAllTerms('The CEO said revenue grew', 'ai'), false)
   assert.equal(matchesAllTerms('Rising costs of localization', 'cost'), true)
   assert.equal(matchesAllTerms('Open-source AI (2026)', 'source+2026'), true)
   assert.equal(matchesAllTerms('Języki mniejszościowe i AI', 'mniejsz'), true)
   assert.equal(matchesAllTerms('C++ tooling', 'c+tooling'), true)
+})
+
+test('evidence search looks inside the evidence as well as the title', () => {
+  const pool = [{ ...candidates[0], id: 'facts', title: 'Quarterly results', extracted_facts: 'MTPE rates fell 20 percent' }]
+  const search = query => filterCandidates(pool, { ...defaults, query }).length
+  assert.equal(search('mtpe rates'), 1)
+  assert.equal(search('mtpe funding'), 0)
+})
+
+test('a pool search asks the database for every term and drops matches inside words', async () => {
+  const { load } = require('./fixtures/typescript.cjs'), { NextRequest } = require('next/server')
+  const { createClient } = require('@supabase/supabase-js')
+  const urls = []
+  const row = (id, title) => ({ id, title, source_name: 'P', topics: [], entities: [], extracted_facts: '' })
+  const service = createClient('http://db.test', 'key', { global: { fetch: async url => {
+    urls.push(new URL(String(url)))
+    return Response.json([row('hit', 'AI costs rise'), row('inside', 'The CEO said costs rise')])
+  } } })
+  const { GET } = load('app/api/candidates/route.ts', {
+    '@/lib/adminAuth': { requireAdmin: async () => true, requireResearchSchema: async () => null },
+    '@/lib/supabase/server': { createServiceClient: () => service },
+    '@/lib/research': { checked: r => { if (r.error) throw new Error(r.error.message); return r.data } },
+    '@/lib/revalidate': {}
+  })
+  const response = await GET(new NextRequest('http://localhost/api/candidates?q=' + encodeURIComponent('AI cost,%)')))
+  assert.deepEqual((await response.json()).candidates.map(c => c.id), ['hit'])
+  assert.deepEqual(urls[0].searchParams.getAll('or'), ['ai', 'cost'].map(t => `(title.ilike.%${t}%,source_name.ilike.%${t}%,extracted_facts.ilike.%${t}%)`))
 })

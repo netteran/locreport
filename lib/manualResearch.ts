@@ -1,9 +1,7 @@
-/** Browser orchestration keeps collection, each matching batch and suggestions
- * in separate requests, each with its own function time budget. */
+/** Browser orchestration keeps collection and each matching batch in separate requests, each with its own function time budget. */
 export interface ResearchRunResult {
   processed: number
   processingComplete: boolean
-  suggestionsRefreshed: boolean
   errors: string[]
 }
 
@@ -24,9 +22,9 @@ export async function postResearchJson(url: string, body: unknown = {}) {
 
 export function researchRunSummary(result: ResearchRunResult) {
   const facts = result.processingComplete
-    ? `Fact Flow processing ${result.errors.some(error => !error.startsWith('Article suggestions:')) ? 'finished with issues' : 'complete'}`
+    ? `Fact Flow processing ${result.errors.length ? 'finished with issues' : 'complete'}`
     : 'Fact Flow processing incomplete'
-  return `${facts}; article suggestions ${result.suggestionsRefreshed ? 'refreshed' : 'not refreshed'}.`
+  return `${facts}.`
 }
 
 export async function runResearchPipeline({
@@ -39,7 +37,6 @@ export async function runResearchPipeline({
   const result: ResearchRunResult = {
     processed: 0,
     processingComplete: false,
-    suggestionsRefreshed: false,
     errors: []
   }
   try {
@@ -59,23 +56,15 @@ export async function runResearchPipeline({
         break
       }
       if (data.processed === 0 && data.errors.length === 0) {
-        result.errors.push('Another run is processing events. Use Process facts and suggestions to continue when it finishes.')
+        result.errors.push('Another run is processing events. Use Process saved sources to continue when it finishes.')
         break
       }
     }
     if (!result.processingComplete && result.errors.length === 0) {
-      result.errors.push('More sources remain. Use Process facts and suggestions to continue without collecting them again.')
+      result.errors.push('More sources remain. Use Process saved sources to continue without collecting them again.')
     }
   } catch (error) {
     result.errors.push(`Fact Flow processing: ${error instanceof Error ? error.message : String(error)}`)
-    return result
-  }
-  try {
-    onProgress('Refreshing article suggestions…')
-    await postResearchJson('/api/research/process', { stage: 'groups' })
-    result.suggestionsRefreshed = true
-  } catch (error) {
-    result.errors.push(`Article suggestions: ${error instanceof Error ? error.message : String(error)}`)
   }
   return result
 }

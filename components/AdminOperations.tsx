@@ -224,8 +224,8 @@ export function AdminOperations({ area }: { area: 'daily' | 'monthly' | 'facts' 
     {area === 'daily' && <>
           <ActionRow
             title="Run ingest"
-            summary="Collect sources, process Fact Flow and refresh article suggestions."
-            description="Refreshes every generated feed (on GitHub runs; per-feed controls live at /admin/scraped-feeds), collects RSS source evidence, matches events, creates Fact Flow items, publishes eligible facts from sources with Auto enabled, and refreshes article suggestions. When the GitHub token is configured, the run happens on GitHub Actions and finishes even if you close this page; otherwise keep this page open until processing finishes. The same stages run at 10am, 1pm and 5pm Warsaw time on weekdays. Full article generation and publication are manual from Source candidates."
+            summary="Collect sources and process Fact Flow."
+            description="Refreshes every generated feed (on GitHub runs; per-feed controls live at /admin/scraped-feeds), collects RSS source evidence, matches events, creates Fact Flow items and publishes eligible facts from sources with Auto enabled. When the GitHub token is configured, the run happens on GitHub Actions and finishes even if you close this page; otherwise keep this page open until processing finishes. The same stages run at 10am, 1pm and 5pm Warsaw time on weekdays. Full article generation and publication are manual from Source candidates."
             controls={
               <Button
                 size="sm"
@@ -239,7 +239,7 @@ export function AdminOperations({ area }: { area: 'daily' | 'monthly' | 'facts' 
           >
             {confirm === 'ingest' && (
               <ActionPanel
-                text="Collect source evidence, process Fact Flow and refresh article suggestions? Eligible facts from sources with Auto enabled will publish."
+                text="Collect source evidence and process Fact Flow? Eligible facts from sources with Auto enabled will publish."
                 actions={
                   <>
                     <IngestButton

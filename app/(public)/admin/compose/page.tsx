@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { ArticleEditor } from '@/components/ArticleEditor'
 import { ContentTypeField } from '@/components/ContentTypeField'
 import { type ContentType } from '@/lib/contentTaxonomy'
@@ -203,6 +204,12 @@ export default function ComposePage() {
       {stage === 'form' && (
         <div className="flex flex-col gap-5">
           <ContentTypeField value={contentType} onChange={setContentType} />
+          {contentType === 'analysis' && (
+            <p className="text-sm" style={{ color: 'var(--muted)' }}>
+              This page rewrites material you paste. For an analysis with your own point of view, use{' '}
+              <Link href="/admin/candidates?tab=compositions" className="underline">In progress → Start from your claim</Link>.
+            </p>
+          )}
           <div>
             <Label htmlFor="article-content">Article content <span className="text-red-500">*</span></Label>
             <Textarea

@@ -21,7 +21,7 @@ export function ResearchRunStatus({ result }: { result: ResearchRunResult }) {
 }
 
 export function ResearchProcessButton({
-  label = 'Process facts and suggestions', disabled, onDone
+  label = 'Process saved sources', disabled, onDone
 }: {
   label?: string
   disabled?: boolean
