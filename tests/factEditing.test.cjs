@@ -45,3 +45,16 @@ test('the fact text links only to LocReport coverage; the original source is cre
  assert.equal(sourceLinkRel('https://news.google.com/rss/articles/abc'),'noopener nofollow')
  assert.equal(sourceLinkRel('not a url'),'noopener')
 })
+test('rejecting all pending facts is admin only and touches nothing but pending facts up to the cutoff',async()=>{
+ let admin=false,failure=null;const calls=[]
+ const q={from(t){calls.push(['from',t]);return q},update(v,o){calls.push(['update',v,o]);return q},eq(...a){calls.push(['eq',...a]);return q},lte:async(...a)=>{calls.push(['lte',...a]);return {error:failure,count:failure?null:7}}}
+ const api=load('app/api/facts/route.ts',{'@/lib/adminAuth':{requireAdmin:async()=>admin?{}:null,unauthorized:()=>new Response('{}',{status:401}),requireResearchSchema:async()=>null},'@/lib/supabase/server':{createServiceClient:()=>q},'@/lib/revalidate':{},'@/lib/articleLookup':{},'@/lib/adminFacts':{},'@/lib/contentTaxonomy':{}})
+ const patch=body=>api.PATCH(new NextRequest('http://localhost/api/facts',{method:'PATCH',body:JSON.stringify(body)}))
+ const through='2026-12-29T15:00:00.123456+00:00',valid={action:'reject_pending',through}
+ assert.equal((await patch(valid)).status,401);admin=true
+ for(const body of [null,{},{action:'delete_all',through},{action:'reject_pending'},{action:'reject_pending',through:'now'}])assert.equal((await patch(body)).status,400)
+ assert.equal(calls.length,0)
+ const done=await patch(valid);assert.equal(done.status,200);assert.deepEqual(await done.json(),{rejected:7})
+ assert.deepEqual(calls,[['from','facts'],['update',{status:'rejected'},{count:'exact'}],['eq','status','pending'],['lte','created_at',through]])
+ failure={message:'down'};assert.equal((await patch(valid)).status,500)
+})

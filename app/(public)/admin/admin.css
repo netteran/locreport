@@ -90,6 +90,8 @@
 .fact-flow-filters button { padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 12px; }
 .fact-flow-filters button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: white; }
 .fact-flow-filters button span { margin-left: 6px; opacity: .75; font-size: 11px; }
+.fact-flow-reject-all { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; color: var(--text); font-size: 13px; }
+.fact-flow-reject-all button[data-danger] { border-color: #dc2626; background: #dc2626; color: white; }
 .fact-flow-more { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 20px; color: var(--muted); font-size: 12px; }
 .fact-flow-list { display: grid; gap: 12px; }
 .fact-flow-card { padding: 18px 20px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }

@@ -67,6 +67,38 @@ const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:3000'
     await page.context().close()
   }
 
+  async function logo() {
+    const page = await open({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' })
+    const all = await page.locator('.editorial-home__card').count()
+    async function home(label) {
+      await page.locator('.editorial-home__carousel').waitFor()
+      await reaches(page, 0)
+      await page.waitForFunction(() => location.pathname === '/' && scrollY === 0)
+      assert.equal(await page.locator('.content-filters [aria-current]').innerText(), 'All', label)
+      assert.equal(await page.locator('.editorial-home__card').count(), all, label)
+    }
+    for (const name of ['Briefs', 'Reports']) {
+      await page.locator('.content-filters a', { hasText: name }).click()
+      await page.locator('.editorial-home__carousel').waitFor({ state: 'detached' })
+      await page.evaluate(() => scrollTo(0, 400))
+      await page.locator('.site-logo').click()
+      await home(`logo after ${name}`)
+    }
+    await page.locator('.content-filters a', { hasText: 'Analysis' }).click()
+    await page.locator('.editorial-home__carousel').waitFor({ state: 'detached' })
+    await page.locator('.footer-logo').click()
+    await home('footer logo')
+    await page.locator('.editorial-home__dot').nth(2).click()
+    await reaches(page, 2)
+    await page.locator('.site-logo').click()
+    await home('logo from the last story')
+    // As after Load More, which puts /page/2/ in the address bar without leaving the page.
+    await page.evaluate(() => history.pushState(null, '', '/page/2/'))
+    await page.locator('.site-logo').click()
+    await home('logo from a later feed page')
+    await page.context().close()
+  }
+
   async function reducedMotion() {
     const page = await open({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' })
     await page.mouse.move(5, 5)
@@ -133,7 +165,7 @@ const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:3000'
   }
 
   try {
-    const results = await Promise.allSettled([rotation(), takeover(), reducedMotion(), phone(), layout()])
+    const results = await Promise.allSettled([rotation(), takeover(), logo(), reducedMotion(), phone(), layout()])
     for (const result of results) if (result.status === 'rejected') { console.error(result.reason); process.exitCode = 1 }
     assert.deepEqual(errors, [])
     if (!process.exitCode) console.log('Hero carousel checks passed.')

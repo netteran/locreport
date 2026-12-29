@@ -22,6 +22,14 @@ const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:3000'
     assert.deepEqual(await page.locator('.fact-flow-filters button span').allTextContents(), ['1', '362', '90', '0', '453'])
     assert.equal(await cards.count(), 1)
 
+    const rejectAll = page.getByRole('button', { name: 'Reject all pending', exact: true })
+    await rejectAll.click()
+    await page.getByText('Reject all 1 pending facts?').waitFor()
+    fs.mkdirSync('work/admin-preview', { recursive: true })
+    await page.screenshot({ path: 'work/admin-preview/fact-flow-reject-all.png' })
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+    assert.equal(await cards.count(), 1, 'cancelling rejects nothing')
+
     await filter('rejected').click(); await loaded(90)
     assert.equal(await more.count(), 0)
     // Rejected facts already in memory reach further back than the first "all" page: no gap may show.
@@ -38,6 +46,15 @@ const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:3000'
     await filter('pending').click(); await loaded(1)
     await page.getByRole('button', { name: 'Publish fact', exact: true }).click(); await loaded(0)
     assert.deepEqual(await page.locator('.fact-flow-filters button span').allTextContents(), ['0', '363', '90', '0', '453'])
+    assert.equal(await rejectAll.count(), 0, 'no button without pending facts')
+
+    // Put the seeded fact back to pending, then reject it with the button.
+    assert.ok((await context.request.patch(base + '/api/facts/10000000-0000-4000-8000-000000000003', { data: { status: 'pending' } })).ok())
+    await page.reload({ waitUntil: 'networkidle' }); await loaded(1)
+    await rejectAll.click()
+    await page.getByRole('button', { name: 'Yes, reject all', exact: true }).click(); await loaded(0)
+    assert.deepEqual(await page.locator('.fact-flow-filters button span').allTextContents(), ['0', '362', '91', '0', '453'])
+    await filter('rejected').click(); await loaded(91)
     assert.deepEqual(errors, [])
     console.log('Fact Flow admin paging checks passed')
   } finally { await browser.close() }

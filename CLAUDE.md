@@ -165,7 +165,7 @@ vercel.json              — Build config + 301 redirects. No `crons` key: sched
 
 | Path | File | Notes |
 |---|---|---|
-| `/` | `page.tsx` | Filter tabs → rotating lead stories beside a Fact Flow panel → scrolling "Sources we follow" ticker → "More stories" grid (via `components/ContentFeed.tsx`) → The Weekly signup → Monthly Report + Tools. Styled by `app/(public)/homepage.css` on the reader palette in `public-theme.css` — see Design System below. |
+| `/` | `page.tsx` | Filter tabs → rotating lead stories beside a Fact Flow panel → scrolling sources ticker → "More stories" grid (via `components/ContentFeed.tsx`) → The Weekly signup → Monthly Report + Tools. Styled by `app/(public)/homepage.css` on the reader palette in `public-theme.css` — see Design System below. |
 | `/articles` | `articles/page.tsx` | All articles — server-side filters + pagination via URL params (`topic`, `impact`, `category`, `from`, `to`, `sort`, `page`) |
 | `/articles/[slug]` | `articles/[...slug]/page.tsx` | Article detail, 7-day ISR revalidation (see ISR write budget) |
 | `/intelligence` | `intelligence/page.tsx` | Signals dashboard + stats |
@@ -218,7 +218,7 @@ Several tools and other sections use co-located client components:
 | `/admin/scraped-feeds` | Feed generator: generated **feeds** (HTML selectors or keyword-refiltered feeds) published at `/api/feeds/[name]`. Deliberately says "feeds", never "sources", so it is not confused with `/admin/sources` — the old `/admin/scraped-sources` path 301s here via `vercel.json`. Per-feed and run-all triggers, inline JSON config editor, an **Add to Sources** button per feed, and a badge showing whether ingest can see it (`in Sources` / `not in Sources` / `0 items`) |
 | `/admin/direct` | Direct article ingestion tool |
 | `/admin/digest-history` | Read-only archive of every past Weekly send, grouped by issue (period) and newest first. Each row is one subscriber's copy (identical content since 2026-09-25, when per-subscriber preferences were removed) — subject, article count, and a **View** link that opens the exact stored HTML in a new tab via `/api/digest/history/[id]`. Rows from before the `subject`/`html` snapshot columns existed (`supabase/migrations/20260917_digest_sends_html.sql`) show with no View link rather than a reconstructed guess |
-| `/admin/fact-flow` | Direct management of every `facts` row (`FactFlowAdmin.tsx`; 100 per page with **Load more**, badge totals counted by the database via `GET /api/facts?status=`): edit content inline, link/unlink to an article by slug, delete, or add a hand-written fact. **The link/add actions do not check whether the target article already has a fact** — using them on an article that already has one creates a second, both now public. This surface predates the one-fact-per-article guarantee and was never updated to respect it; be careful with it (see the duplicate-facts note under Fact Flow) |
+| `/admin/fact-flow` | Direct management of every `facts` row (`FactFlowAdmin.tsx`; 100 per page with **Load more**, badge totals counted by the database via `GET /api/facts?status=`): edit content inline, link/unlink to an article by slug, delete, or add a hand-written fact. The pending list has **Reject all pending** (with a confirm step; keeps `review_reason`, deletes nothing). **The link/add actions do not check whether the target article already has a fact** — using them on an article that already has one creates a second, both now public. This surface predates the one-fact-per-article guarantee and was never updated to respect it; be careful with it (see the duplicate-facts note under Fact Flow) |
 
 **Articles creation menu (2026-12-03).** `lib/adminNav.ts` → `ARTICLE_STAGES` is the single sub-menu for the
 Articles creation area, grouped by workflow stage: **Collect** (Sources, Generated feeds, Evidence pool, Duplicate
@@ -265,7 +265,7 @@ tab buttons of its own. URLs are unchanged. The embeddings backfill lives under 
 | `/api/direct` | POST | Direct article submission |
 | `/api/admin/backfill-authors` | POST | Admin utility: backfill article authors |
 | `/api/admin/reclassify` | POST | Admin utility: reclassify articles via LLM |
-| `/api/facts` | GET/POST | Admin. GET: one page of facts (`?status=`, cursor `after` + `after_id`) plus real totals per status. POST: add a fact by hand, optionally linked to an article by slug |
+| `/api/facts` | GET/POST/PATCH | Admin. PATCH `{action:'reject_pending', through}`: reject every pending fact created up to `through`, the newest one the editor saw. GET: one page of facts (`?status=`, cursor `after` + `after_id`) plus real totals per status. POST: add a fact by hand, optionally linked to an article by slug |
 | `/api/facts/[id]` | PATCH/DELETE | Edit a fact's text or article link; delete it |
 | `/api/admin/backfill-facts` | POST | Gives articles their missing Fact Flow fact. `{slug}`/`{article_id}` does one; `{all:true, limit}` walks the next batch with no fact (newest first, monthly reports excluded) and returns `{created, skipped, processed, remaining}`. Never overwrites an article that already has one, and dates each fact to its article's `published_at` so a backfill slots into the stream in order instead of burying it |
 | `/api/tweet-facts` | POST | Posts untweeted published facts to X (CRON_SECRET only). **Dormant — nothing calls it; see Fact Flow** |
@@ -918,7 +918,8 @@ editorial feel. Keep these choices when touching it:
   (`loadLeadPosts()`), left out of the grid below. It is a native scroll-snap track that a browser timer scrolls every
   7 s, so rotation costs no Vercel CPU or ISR writes. It pauses on hover/focus/out of view, stops once the reader
   swipes or picks a dot, and never starts under reduced motion. Later slides' images load just before they show.
-  A filter shows one plain lead. Headline, summary and Fact Flow sentences are line-clamped and the desktop lead has a
+  A filter shows one plain lead; clicking the header or footer logo on the homepage clears it, back to the carousel and
+  all stories (`restartHome` in `ContentFeed.tsx`). Headline, summary and Fact Flow sentences are line-clamped and the desktop lead has a
   456px `min-height` (shorter at the owner's request), so the image crop stays steady (about 390×412 at 1440px) and keeps the 660×620 safe area of a 1536×1024 image: keep those together.
   Checks: `tests/hero-carousel.browser.cjs`.
 - Headlines are weight 700 with light negative tracking, not 800 with tight tracking.
@@ -930,7 +931,8 @@ editorial feel. Keep these choices when touching it:
   Tailwind pill classes from `lib/contentTaxonomy.ts` on the homepage only.
 - Filters are underline tabs. Load More is an outline pill. The Weekly is a centred block between
   hairlines with the one solid button. Monthly Report and Tools are unboxed columns under footer-style labels.
-- The sources line (`HomeLogoTicker`) scrolls slowly (120s loop) behind a static "Sources we follow" label.
+- The sources line (`HomeLogoTicker`) scrolls slowly (120s loop), with no label (removed 2026-12-29 at the
+  owner's request) and a tight 16px gap to "More stories".
   It was made static on 2026-11-26 and restored the same day at the owner's request: keep it moving.
 - The global `li a:not(…)` link rule in `style.css` stacks seven `:not()`s, so ordinary class selectors
   cannot turn off its underline. Homepage overrides use an ID (`:is(#tools)`, `:has(#home-fact-flow)`).

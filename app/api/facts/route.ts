@@ -33,6 +33,26 @@ export async function GET(req: NextRequest) {
   }
 }
 
+/**
+ * Rejects every pending fact at once: `{ action: 'reject_pending', through }`. `through` is the newest
+ * pending fact the editor had on screen, so one that arrives while they confirm stays pending.
+ * Pending facts are never public, so no cached page needs invalidating.
+ */
+export async function PATCH(req: NextRequest) {
+  if (!(await requireAdmin())) return unauthorized()
+  const body = await req.json().catch(() => null)
+  if (body?.action !== 'reject_pending') return NextResponse.json({ error: 'Unknown action' }, { status: 400 })
+  if (typeof body.through !== 'string' || !TIMESTAMP.test(body.through))
+    return NextResponse.json({ error: 'Invalid cutoff time' }, { status: 400 })
+  const svc = createServiceClient()
+  const schemaResponse = await requireResearchSchema(svc)
+  if (schemaResponse) return schemaResponse
+  const { error, count } = await svc.from('facts').update({ status: 'rejected' }, { count: 'exact' })
+    .eq('status', 'pending').lte('created_at', body.through)
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  return NextResponse.json({ rejected: count ?? 0 })
+}
+
 export async function POST(req: NextRequest) {
   if (!(await requireAdmin())) return unauthorized()
 
