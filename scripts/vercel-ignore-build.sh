@@ -12,6 +12,15 @@
 # a git error) builds, so a real change can never be skipped by accident.
 set -u
 
+# Production is never deployed by a merge (vercel.json turns that off for main),
+# only on purpose: deploy.yml, which has already checked for site changes, its
+# "force" option, or Redeploy in the dashboard. A redeploy of the same commit is
+# how a changed environment variable goes live, so it must not be skipped.
+if [ "${VERCEL_ENV:-}" = "production" ]; then
+  echo "Production deploy requested on purpose: building."
+  exit 1
+fi
+
 PREV="${VERCEL_GIT_PREVIOUS_SHA:-}"
 if [ -z "$PREV" ]; then
   echo "No previous deployment to compare with: building."
