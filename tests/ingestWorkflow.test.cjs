@@ -48,6 +48,22 @@ test('sites that refuse our server warn, but do not turn the run red', () => {
   assert.equal(ingest(['Cambridge: ' + blocked, 'CQ: HTTP 404'], ['ok', 'error', 'error']).status, 1)
   assert.equal(ingest(['Cambridge: ' + blocked], ['error']).status, 1)
 })
+test('a rate-limited source (HTTP 429) warns, but does not turn the run red', () => {
+  const ok = { name: 'Good', status: 'success', itemCount: 5 }, limited = { name: 'Busy', status: 'error', error: 'HTTP 429 from https://busy.test/' }
+  const feeds = results => execute('Refresh generated feeds', { processed: results.length, results,
+    succeeded: results.filter(r => r.status === 'success').length, failed: results.filter(r => r.status === 'error').length })
+  const partial = feeds([ok, limited])
+  assert.equal(partial.status, 0, partial.stderr)
+  assert.match(partial.stdout, /::warning::Too many requests.*Busy/)
+  assert.equal(feeds([ok, limited, { name: 'Broken', status: 'error', error: 'HTTP 404' }]).status, 1)
+  assert.equal(feeds([limited]).status, 1)
+  const ingest = (errors, statuses) => execute('Run ingest', { processed: 0, skipped: 0, errors, source_results: statuses.map(status => ({ status })) })
+  const collected = ingest(['Google News – Startups: HTTP 429'], ['ok', 'error'])
+  assert.equal(collected.status, 0, collected.stderr)
+  assert.match(collected.stdout, /::warning::Too many requests.*Google News – Startups/)
+  assert.equal(ingest(['Google News – Startups: HTTP 429', 'Unbabel: HTTP 415'], ['ok', 'error', 'error']).status, 1)
+  assert.equal(ingest(['Google News – Startups: HTTP 429'], ['error']).status, 1)
+})
 test('deferred work warns without treating ordinary extraction limits as failures', () => {
   const result = execute('Run ingest', { processed: 15, skipped: 0, errors: [], complete: false })
   assert.equal(result.status, 0, result.stderr)
