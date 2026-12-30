@@ -6227,6 +6227,62 @@ kbd, code {
   .digest-launcher, .digest-launcher__label { transition: none; }
 }
 
+/* ── Buy Me a Coffee (components/CoffeeWidget.tsx) ─────────────────────────
+   Bottom-right, quieter than the filled Weekly launcher on the left: an outline
+   cup that unfolds its label on hover/focus. BackToTop sits above it. */
+.back-to-top { right: 1.75rem; bottom: 1.75rem; }
+.coffee ~ .back-to-top { bottom: calc(1.75rem + 44px + 0.75rem); }
+.coffee.is-open ~ .back-to-top { visibility: hidden; }
+.coffee { position: fixed; right: 1.75rem; bottom: 1.75rem; z-index: 50; }
+.coffee__launcher {
+  display: flex; align-items: center; justify-content: center;
+  height: 44px; min-width: 44px; margin-left: auto; padding: 0 11px;
+  font-family: var(--font-body); font-size: 0.86rem; font-weight: 600; color: var(--accent);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.coffee__launcher svg { flex: none; }
+.coffee__launcher:hover, .coffee.is-open .coffee__launcher {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+}
+.coffee__launcher:focus-visible, .coffee__bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.coffee__label {
+  overflow: hidden; white-space: nowrap; max-width: 0; opacity: 0;
+  transition: max-width 0.3s ease, opacity 0.2s, padding 0.3s;
+}
+.coffee__launcher:focus-visible .coffee__label { max-width: 10em; opacity: 1; padding: 0 8px 0 4px; }
+@media (hover: hover) {
+  .coffee__launcher:hover .coffee__label { max-width: 10em; opacity: 1; padding: 0 8px 0 4px; }
+}
+.coffee__panel {
+  position: absolute; right: 0; bottom: calc(44px + 0.75rem);
+  display: flex; flex-direction: column; overflow: hidden;
+  width: min(420px, calc(100vw - 2rem)); height: min(680px, calc(100dvh - 9rem));
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+}
+.coffee__panel[hidden] { display: none; }
+.coffee__panel iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+.coffee__bar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0.25rem 0.25rem 0.25rem 0.9rem; border-bottom: 1px solid var(--border); font-size: 0.8rem;
+}
+.coffee__bar a { color: var(--muted); text-decoration: none; }
+.coffee__bar a:hover { color: var(--text); }
+.coffee__bar button {
+  width: 36px; height: 36px; font-size: 1.3rem; line-height: 1;
+  color: var(--muted); background: none; border: 0; border-radius: 8px; cursor: pointer;
+}
+.coffee__bar button:hover { color: var(--text); }
+@media (max-width: 640px) {
+  .coffee, .back-to-top { right: 1rem; bottom: 1rem; }
+  .coffee ~ .back-to-top { bottom: calc(1rem + 44px + 0.75rem); }
+}
+@media (prefers-reduced-motion: reduce) { .coffee__launcher, .coffee__label { transition: none; } }
+@media print { .coffee, .back-to-top { display: none; } }
+
 /* ── Subscribe status + manage pages ── */
 .subscribe-status-page { max-width: 560px; padding-top: var(--space-10); padding-bottom: var(--space-12); }
 .subscribe-status-page h1 { font-size: 1.7rem; margin-bottom: var(--space-3); }

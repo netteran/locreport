@@ -66,6 +66,7 @@ components/
   ShareButton.tsx        — Social share button on article pages
   ReadingProgress.tsx    — Scroll progress indicator
   BackToTop.tsx          — Scroll-to-top button (rendered in (public)/layout.tsx)
+  CoffeeWidget.tsx       — Buy Me a Coffee button, bottom-right under BackToTop (see No advertising below)
   IngestButton.tsx       — Manual RSS ingest trigger button (admin)
   SourceForm.tsx         — Compact add-source form (feed or podcast), behind the "+ Add" button on /admin/sources
   PodcastEpisodes.tsx    — Episodes panel under a podcast row on /admin/sources: list + confirm-to-generate-draft (admin)
@@ -1018,7 +1019,13 @@ use only. **The site carries no ads, ad scripts, sponsored slots, affiliate link
 pages.** History: AdSense was replaced by Infolinks on 2026-12-01, the house "Your brand here" card and
 `AdvertiseBanner.tsx` strip were removed on 2026-12-02, and the Infolinks snippet (plus the privacy page's
 advertising section and its Buy Me a Coffee line, which linked nowhere) was removed on 2026-12-06 at the
-owner's request. Don't add any ad network, ads.txt, sponsorship or donation link without the owner asking.
+owner's request. Don't add any ad network, ads.txt or sponsorship without the owner asking.
+
+**Donations (2026-12-30, owner's request):** voluntary only, with nothing given back to supporters. `CoffeeWidget.tsx`
+is our own button and opens the page BMC's widget script would load in its iframe (`lib/support.ts`); the footer
+carries a plain link. Don't paste BMC's `<script>` back in: it waits for `DOMContentLoaded`, which has already fired
+when Next.js loads it, it covers BackToTop, and it would contact a third party on every page view. The privacy page's
+Donations section promises that nothing loads until the reader opens it.
 
 **TailwindCSS 4:** Configured through PostCSS. Custom CSS vars integrate with Tailwind utility classes.
 

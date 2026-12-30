@@ -1,7 +1,9 @@
 import { Nav } from '@/components/Nav'
 import { BackToTop } from '@/components/BackToTop'
+import { CoffeeWidget } from '@/components/CoffeeWidget'
 import { DigestPopup } from '@/components/DigestPopup'
 import { DigestPopupTrigger } from '@/components/DigestPopupTrigger'
+import { COFFEE_URL } from '@/lib/support'
 import Link from 'next/link'
 import Image from 'next/image'
 import './public-theme.css'
@@ -13,6 +15,8 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
     <div className="public-shell">
       <Nav />
       {children}
+      {/* Before BackToTop: the CSS lifts that button above this one. */}
+      <CoffeeWidget />
       <BackToTop />
       <DigestPopup />
       <footer className="site-footer">
@@ -58,6 +62,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
               <ul className="footer-links" aria-label="Footer information links">
                 <li><Link href="/about">About</Link></li>
                 <li><Link href="/contact">Contact</Link></li>
+                <li><a href={COFFEE_URL} target="_blank" rel="noopener">Buy me a coffee</a></li>
                 <li><Link href="/privacy">Privacy</Link></li>
                 <li><Link href="/terms">Terms</Link></li>
               </ul>

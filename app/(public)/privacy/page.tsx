@@ -48,6 +48,7 @@ export default function PrivacyPage() {
           <li><strong>Twelve Data</strong> (financial market data)</li>
           <li><strong>Google Analytics</strong> (traffic analysis)</li>
           <li><strong>Google Fonts</strong> (typeface delivery)</li>
+          <li><strong>Buy Me a Coffee</strong> (voluntary donations)</li>
         </ul>
 
         <p>We encourage you to review the privacy policies of these services.</p>
@@ -59,6 +60,10 @@ export default function PrivacyPage() {
         <h2>No Advertising</h2>
 
         <p>LocReport is a non-commercial hobby project. It shows no ads, carries no sponsored content and runs no advertising trackers.</p>
+
+        <h2>Donations</h2>
+
+        <p>Readers can support LocReport with a voluntary donation through Buy Me a Coffee. Donors receive nothing in return, and donations have no influence on what we cover. The donation form loads from Buy Me a Coffee only when you open it. Buy Me a Coffee may then set its own cookies and handles your payment details under its own privacy policy. LocReport never sees your card details.</p>
 
         <h2>Data Retention</h2>
 
