@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import { fetchDirectoryEntries } from '@/lib/directory'
 import { createPublicClient } from '@/lib/supabase/server'
-import { featuredEntries } from '@/lib/directoryFeatured'
+import { featuredPlaces } from '@/lib/directoryFeatured'
+import { readFeatured } from '@/lib/directoryFeaturedStore'
 import { DirectoryClient, type DirectoryListing } from './DirectoryClient'
 import { FeaturedCompanies } from './FeaturedCompanies'
 import './directory.css'
@@ -25,8 +26,8 @@ async function getListings(): Promise<DirectoryListing[]> {
 }
 
 export default async function DirectoryPage() {
-  const entries = await getListings()
-  const featured = featuredEntries(entries)
+  const [entries, slugs] = await Promise.all([getListings(), readFeatured()])
+  const featured = featuredPlaces(entries, slugs)
 
   return (
     <main className="container public-page dir-page">

@@ -13,13 +13,14 @@ const touched = () => { throw new Error('the database was reached without an adm
 const dependencies = {
   '@/lib/adminAuth': { requireAdmin: async () => null, unauthorized },
   '@/lib/supabase/server': { createClient: touched, createServiceClient: touched },
-  '@/lib/feedUrl': {}, '@/lib/directory': {}, '@/lib/data/directory': { DIRECTORY: [] }, '@/lib/revalidate': {}
+  '@/lib/feedUrl': {}, '@/lib/directory': {}, '@/lib/directoryFeatured': {}, '@/lib/directoryFeaturedStore': {}, '@/lib/data/directory': { DIRECTORY: [] }, '@/lib/revalidate': {}
 }
 const guarded = {
   'app/api/scraped-sources/route.ts': ['GET', 'POST'],
   'app/api/scraped-sources/[id]/route.ts': ['GET', 'PATCH', 'DELETE'],
   'app/api/directory/route.ts': ['POST'],
   'app/api/directory/[slug]/route.ts': ['PATCH', 'DELETE'],
+  'app/api/admin/featured-companies/route.ts': ['GET', 'POST'],
   'app/api/admin/fix-vozo-article/route.ts': ['POST']
 }
 for (const [file, methods] of Object.entries(guarded)) {

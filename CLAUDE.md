@@ -178,7 +178,7 @@ vercel.json              — Build config + 301 redirects. No `crons` key: sched
 | `/reports/monthly` | `reports/monthly/page.tsx` | Dynamic monthly reports from DB |
 | `/locstock` | `locstock/page.tsx` | Market index + Recharts |
 | `/llm-pricing` | `llm-pricing/page.tsx` | Interactive LLM pricing simulator + history chart |
-| `/directory` | `directory/page.tsx` | Two **featured places** on top, then search (plus category and sort selects) and every other company. A featured place is a directory slug in `FEATURED_COMPANIES` (`lib/directoryFeatured.ts`); `null` shows a placeholder card (both are placeholders since 2026-12-30). A featured company is left out of the plain listing but still found by search and category. Styles: `directory/directory.css`. The page passes only card fields to the client, so the cached page stays small. No Clearbit logos: that API was shut down in Dec 2025, so a company without `logo_url` shows its initial |
+| `/directory` | `directory/page.tsx` | Two **featured places** on top, then search (plus category and sort selects) and every other company. The featured companies are ticked with **Feature on top** on `/admin/directory` (two at most) and stored as slugs in `settings` under `directory_featured` (`lib/directoryFeatured.ts`, `lib/directoryFeaturedStore.ts`); an empty place shows a placeholder card. A featured company is left out of the plain listing but still found by search and category. Styles: `directory/directory.css`. The page passes only card fields to the client, so the cached page stays small. No Clearbit logos: that API was shut down in Dec 2025, so a company without `logo_url` shows its initial |
 | `/directory/[slug]` | `directory/[slug]/page.tsx` | Company profile (static array merged with the `directory` table), 1h ISR. Ends with **"<Company> in the news"** (every article naming it in title/excerpt) and **"Also mentioned in"** (body-only mentions, first 10 + a `/search` link) via `lib/companyArticles.ts` — the hub half of the article ↔ company link pair |
 | `/fact-flow` | `fact-flow/page.tsx` | Day-grouped stream of published facts — one per article. Shows only facts with an `article_id`. Styled as a calm timeline (2026-11-26, owner's call): 720px column on plain paper, sticky UTC day headings, clock time per entry (relative only within 24 h), a gold dot per fact on a hairline rule, hover-only `#` permalink. Gold is spent only on the dots, the live dot and the `:target` flash (`fact-flow.css`) |
 | `/fact-flow/feed.xml` | `fact-flow/feed.xml/route.ts` | Fact Flow RSS (latest 100 linked facts) |
@@ -269,6 +269,7 @@ facts (`drafts.extracted_facts`) and the outlet (`source_name`). The dashboard o
 | `/api/seen-urls` | GET | Legacy Jekyll URLs (deduplication) |
 | `/api/direct` | POST | Direct article submission |
 | `/api/admin/backfill-authors` | POST | Admin utility: backfill article authors |
+| `/api/admin/featured-companies` | GET/POST | Admin-only: which companies are featured on top of `/directory`. POST `{slug, featured}` ticks or unticks one; 409 when both places are taken |
 | `/api/admin/reclassify` | POST | Admin utility: reclassify articles via LLM |
 | `/api/facts` | GET/POST/PATCH | Admin. PATCH `{action:'reject_pending', through}`: reject every pending fact created up to `through`, the newest one the editor saw. GET: one page of facts (`?status=`, cursor `after` + `after_id`) plus real totals per status. POST: add a fact by hand, optionally linked to an article by slug |
 | `/api/facts/[id]` | PATCH/DELETE | Edit a fact's text or article link; delete it |
@@ -1115,6 +1116,9 @@ daily and listings hourly. Rules that keep it down:
 - **Keep cached output deterministic.** A regeneration whose output is unchanged costs no ISR write; any
   `Date.now()` in it ("2h ago") makes every regeneration a write. Relative times render in the browser via
   `components/RelativeTime.tsx`.
+- **`npm run build` deletes `.next/cache/fetch-cache` first (2026-12-30).** During a build, Next caches Supabase reads there for the
+  page's whole `revalidate` window, and a restored build cache then prerenders week-old rows, undoing on-demand updates
+  (found when a rebuild swapped a featured directory company back to a placeholder). Keep that step in the script.
 - **Fact Flow revalidates once per batch** (`processPendingCandidates`), not once per processed candidate.
 - **Each production deploy starts with an empty ISR cache** (Vercel keeps one cache per deployment), and
   article pages have no `generateStaticParams`, so crawlers rebuild every page they revisit after each deploy.

@@ -2,17 +2,28 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { load } = require('./fixtures/typescript.cjs')
 
-const { FEATURED_COMPANIES, featuredEntries } = load('lib/directoryFeatured.ts')
-const entries = [{ slug: 'phrase' }, { slug: 'deepl' }]
+const { parseFeatured, featuredPlaces, toggleFeatured } = load('lib/directoryFeatured.ts')
+const entries = [{ slug: 'phrase' }, { slug: 'deepl' }, { slug: 'rws' }]
+const known = entries.map(e => e.slug)
 
-test('the directory has exactly two featured places', () => {
-  assert.equal(FEATURED_COMPANIES.length, 2)
-  assert.equal(featuredEntries(entries).length, 2)
+test('a missing or damaged setting means no featured companies', () => {
+  for (const value of [null, undefined, '', 'nope', '{"a":1}']) assert.deepEqual(parseFeatured(value), [])
+  assert.deepEqual(parseFeatured('["deepl","deepl",3,""]'), ['deepl'])
 })
 
-test('empty, unknown and repeated slugs show a placeholder instead of breaking the page', () => {
-  assert.deepEqual(featuredEntries(entries, [null, null]), [null, null])
-  assert.deepEqual(featuredEntries(entries, ['deepl', 'gone']), [entries[1], null])
-  assert.deepEqual(featuredEntries(entries, ['deepl', 'deepl']), [entries[1], null])
-  assert.deepEqual(featuredEntries(entries, ['deepl', 'phrase']), [entries[1], entries[0]])
+test('there are always two places, and empty or unknown ones are placeholders', () => {
+  assert.deepEqual(featuredPlaces(entries, []), [null, null])
+  assert.deepEqual(featuredPlaces(entries, ['gone', 'deepl']), [entries[1], null])
+  assert.deepEqual(featuredPlaces(entries, ['deepl', 'phrase', 'rws']), [entries[1], entries[0]])
+})
+
+test('ticking fills a free place, refuses a third company, and unticking frees one', () => {
+  assert.deepEqual(toggleFeatured([], 'deepl', true, known), ['deepl'])
+  assert.deepEqual(toggleFeatured(['deepl'], 'deepl', true, known), ['deepl'])
+  assert.equal(toggleFeatured(['deepl', 'phrase'], 'rws', true, known), null)
+  assert.deepEqual(toggleFeatured(['deepl', 'phrase'], 'deepl', false, known), ['phrase'])
+})
+
+test('a company deleted from the directory does not keep its place', () => {
+  assert.deepEqual(toggleFeatured(['gone', 'deepl'], 'rws', true, known), ['deepl', 'rws'])
 })

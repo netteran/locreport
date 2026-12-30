@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
 import { CATEGORY_SHORT, DIRECTORY_CATEGORIES, type DirectoryEntry } from '@/lib/data/directory'
+import { FEATURED_LIMIT } from '@/lib/directoryFeatured'
 import { LogoUpload } from './LogoUpload'
 
 const CATEGORIES = DIRECTORY_CATEGORIES
@@ -56,6 +57,38 @@ export default function AdminDirectoryPage() {
   const [isDbBacked, setIsDbBacked] = useState(false)
   const [search, setSearch] = useState('')
   const [filterCat, setFilterCat] = useState('all')
+  // null until loaded: the checkboxes stay disabled rather than showing a guess.
+  const [featured, setFeatured] = useState<string[] | null>(null)
+  const [featuring, setFeaturing] = useState(false)
+  const [featuredError, setFeaturedError] = useState('')
+
+  useEffect(() => {
+    fetch('/api/admin/featured-companies')
+      .then(async res => {
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.error)
+        setFeatured(data.slugs)
+      })
+      .catch(() => setFeaturedError('Could not load which companies are featured. Reload the page to try again.'))
+  }, [])
+
+  async function toggleFeature(slug: string, on: boolean) {
+    setFeaturing(true)
+    setFeaturedError('')
+    try {
+      const res = await fetch('/api/admin/featured-companies', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug, featured: on }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error)
+      setFeatured(data.slugs)
+    } catch (err) {
+      setFeaturedError((err instanceof Error && err.message) || 'Could not save the change.')
+    }
+    setFeaturing(false)
+  }
 
   const load = useCallback(async () => {
     const res = await fetch('/api/directory')
@@ -159,6 +192,9 @@ export default function AdminDirectoryPage() {
       setMessage(editingSlug ? 'Entry updated.' : 'Entry added.')
       setIsDbBacked(true)
       setEditingSlug(null)
+      // A renamed company keeps its place under the new slug.
+      const newSlug = payload.slug
+      setFeatured(prev => prev && prev.map(s => (s === editingSlug ? newSlug : s)))
       setForm(EMPTY_FORM)
       load()
     } else {
@@ -176,13 +212,17 @@ export default function AdminDirectoryPage() {
 
   const knownTypes = Array.from(new Set(entries.map(e => e.type?.trim()).filter((t): t is string => !!t))).sort()
 
+  const featuredCompanies = (featured ?? []).flatMap(slug => entries.find(e => e.slug === slug) ?? [])
+  const placesFull = featuredCompanies.length >= FEATURED_LIMIT
+  const isFeatured = (slug: string) => featuredCompanies.some(e => e.slug === slug)
+
   const filtered = entries.filter(e => {
     const matchesCat = filterCat === 'all' || e.category === filterCat
     const matchesSearch = !search.trim() ||
       e.name.toLowerCase().includes(search.toLowerCase()) ||
       e.description.toLowerCase().includes(search.toLowerCase())
     return matchesCat && matchesSearch
-  })
+  }).sort((a, b) => Number(isFeatured(b.slug)) - Number(isFeatured(a.slug)))
 
   const selectStyle = {
     width: '100%',
@@ -411,6 +451,14 @@ export default function AdminDirectoryPage() {
               style={{ ...selectStyle, padding: '8px 12px' }}
             />
           </div>
+          {featured && (
+            <p className="admin-directory-featured">
+              <b>Featured on top: {featuredCompanies.length} of {FEATURED_LIMIT}.</b>{' '}
+              {featuredCompanies.length > 0 && `${featuredCompanies.map(e => e.name).join(' and ')}. `}
+              {placesFull ? 'Untick one to feature another company.' : 'Empty places show a placeholder on the public page.'}
+            </p>
+          )}
+          {featuredError && <p role="alert" className="admin-directory-featured" data-error="true">{featuredError}</p>}
           <div className="flex flex-col gap-2" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
             {filtered.map(entry => (
               <Card key={entry.slug || entry.name} className="p-3">
@@ -432,7 +480,17 @@ export default function AdminDirectoryPage() {
                     </div>
                     <p className="text-xs mt-0.5 truncate" style={{ color: 'var(--muted)' }}>{entry.hq} · {entry.type}</p>
                     <p className="text-xs mt-0.5 line-clamp-2" style={{ color: 'var(--muted)' }}>{entry.description}</p>
-                    <div className="flex gap-2 mt-1.5">
+                    <div className="flex items-center flex-wrap gap-x-4 gap-y-1 mt-1.5">
+                      <label className="admin-directory-feature">
+                        <input
+                          type="checkbox"
+                          checked={isFeatured(entry.slug)}
+                          disabled={!featured || featuring || (placesFull && !isFeatured(entry.slug))}
+                          onChange={e => toggleFeature(entry.slug, e.target.checked)}
+                          aria-label={`Feature ${entry.name} on top`}
+                        />
+                        Feature on top
+                      </label>
                       <Link
                         href={`/directory/${entry.slug || entry.name.toLowerCase().replace(/\s+/g, '-')}`}
                         target="_blank"
