@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json()
-  const { title, content, contentType = 'analysis', sourceUrl, sourceName, extraUrl1, extraSourceName1, extraUrl2, extraSourceName2 } = body
+  const { title, content, contentType = 'analysis', sourceUrl, sourceName } = body
 
   if (!title?.trim() || !content?.trim()) {
     return NextResponse.json({ error: 'title and content are required' }, { status: 400 })
@@ -24,16 +24,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Choose brief or analysis. Create reports in the monthly reporting workspace.' }, { status: 400 })
   }
 
-  const sources = [
-    sourceUrl?.trim() ? { url: sourceUrl.trim(), name: sourceName?.trim() || null } : null,
-    extraUrl1?.trim() ? { url: extraUrl1.trim(), name: extraSourceName1?.trim() || null } : null,
-    extraUrl2?.trim() ? { url: extraUrl2.trim(), name: extraSourceName2?.trim() || null } : null,
-  ].filter(Boolean) as { url: string; name: string | null }[]
-
-  if (contentType === 'brief' && sources.length !== 1) {
+  const primarySourceUrl = sourceUrl?.trim() || null
+  if (contentType === 'brief' && !primarySourceUrl) {
     return NextResponse.json({ error: 'An industry brief needs one original source.' }, { status: 400 })
   }
-  const primarySourceUrl = sources[0]?.url ?? null
   const classification = await classifyArticle(getOpenAI(), content)
 
   const db = createServiceClient()
@@ -47,6 +41,7 @@ export async function POST(req: NextRequest) {
       slug,
       content: linkedContent,
       source_url: primarySourceUrl,
+      ...(sourceName?.trim() ? { source_name: sourceName.trim() } : {}),
       content_type: contentType,
       status: 'pending',
     })
@@ -58,7 +53,5 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({
     draft: data,
     classification,
-    contentType,
-    sources,
   }, { status: 201 })
 }

@@ -109,31 +109,13 @@
   .fact-flow-card__actions { gap: 8px; }
 }
 
-/* Seven editorial areas, with the workflow kept inside its owning area. */
+/* Main admin tabs, and the pages of the open area as a quieter row beneath them. */
 .admin-area-nav, .admin-subnav { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
 .admin-area-nav { border-bottom:1px solid var(--border); padding-bottom:14px; margin-bottom:24px; }
-.admin-area-nav a, .admin-subnav a, .admin-workflow__links a { font-size:12px; padding:8px 10px; border-radius:6px; text-decoration:none; }
-.admin-area-nav a[aria-current], .admin-workflow a[aria-current] { background:var(--accent-soft); color:var(--accent); font-weight:600; }
-.admin-area-nav a:hover, .admin-subnav a:hover, .admin-workflow a:hover { background:var(--bg-secondary); }
+.admin-area-nav a, .admin-subnav a { font-size:12px; padding:8px 10px; border-radius:6px; text-decoration:none; }
+.admin-area-nav a[aria-current], .admin-subnav a[aria-current] { background:var(--accent-soft); color:var(--accent); font-weight:600; }
+.admin-area-nav a:not([aria-current]):hover, .admin-subnav a:not([aria-current]):hover { background:var(--bg-secondary); }
 .admin-badge { display:inline-block; min-width:18px; margin-left:6px; padding:1px 6px; border-radius:999px; background:var(--accent); color:#fff; font-size:11px; font-weight:600; line-height:16px; text-align:center; }
-/* Articles creation menu: one column per workflow stage (Collect → Plan → Write → Publish). */
-.admin-workflow { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin-bottom:24px; border:1px solid var(--border); border-radius:9px; }
-.admin-workflow__stage { display:flex; flex-direction:column; gap:6px; min-width:0; padding:12px; }
-.admin-workflow__stage + .admin-workflow__stage { border-left:1px solid var(--border); }
-.admin-workflow__label { display:flex; align-items:center; gap:6px; padding:0 10px; font-family:var(--font-mono); font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
-.admin-workflow__label > span { display:inline-grid; place-items:center; width:16px; height:16px; border:1px solid var(--border); border-radius:50%; font-size:9px; letter-spacing:0; }
-.admin-workflow__links { display:flex; flex-direction:column; gap:2px; }
-.admin-workflow__links a { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:6px 10px; color:var(--text); }
-@media (max-width: 760px) {
-  .admin-workflow { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .admin-workflow__stage:nth-child(3) { border-left:0; }
-  .admin-workflow__stage:nth-child(n+3) { border-top:1px solid var(--border); }
-}
-@media (max-width: 420px) {
-  .admin-workflow { grid-template-columns:1fr; }
-  .admin-workflow__stage + .admin-workflow__stage { border-left:0; border-top:1px solid var(--border); }
-  .admin-workflow__links { flex-direction:row; flex-wrap:wrap; }
-}
 .admin-subnav { margin:-12px 0 24px; }
 /* Directory editor */
 .admin-directory-heading {
@@ -350,6 +332,33 @@
 .share-pill[aria-label^="Share to LinkedIn"]:hover, .share-pill[aria-label^="Share to LinkedIn"]:focus-visible { color:#0a66c2 !important; border-color:#0a66c2; }
 .share-pill[data-state="copied"] { color:#0a66c2 !important; border-color:#0a66c2; background:color-mix(in srgb, #0a66c2 8%, var(--surface)); }
 .share-pill[data-state="failed"] { color:#dc2626 !important; border-color:#dc2626; }
+
+/* Dashboard: what is waiting for the editor, one link each (app/(public)/admin/WaitingForYou.tsx). */
+.admin-waiting { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 28px; }
+.admin-waiting a, .admin-new-article a { display:inline-flex; align-items:baseline; gap:7px; padding:9px 14px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font-size:13px; text-decoration:none; }
+.admin-waiting a:hover, .admin-new-article a:hover { border-color:var(--accent); }
+.admin-waiting strong { font-weight:600; color:var(--accent); font-variant-numeric:tabular-nums; }
+.admin-waiting__none { margin:0 0 28px; font-size:13px; color:var(--muted); }
+.admin-new-article { display:flex; flex-wrap:wrap; gap:8px; }
+
+/* The site-wide heading margins are made for articles; these pages space their own sections. */
+.admin-dashboard h2 { margin:0 0 12px; }
+.admin-claims h2, .admin-form :is(h2, h3) { margin:0; }
+.admin-form h3 { font-size:14px; }
+.admin-page__subtitle + :is(.admin-form, .admin-filters) { margin-top:24px; }
+
+/* Shared form sections on the article creation pages. */
+.admin-form { display:grid; gap:20px; max-width:760px; }
+.admin-form__section { display:grid; gap:16px; padding-top:20px; border-top:1px solid var(--border); }
+.admin-form__section > h2 { margin:0; }
+.admin-form__options > summary { font-size:13px; font-weight:600; color:var(--text); }
+.admin-form__options > summary > span { font-weight:400; color:var(--muted); }
+.admin-form__options > div { display:grid; gap:16px; margin-top:14px; }
+.admin-source-row { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto; gap:10px; align-items:end; }
+@media (max-width:600px) {
+  .admin-source-row { grid-template-columns:minmax(0,1fr); }
+  .admin-source-row > button { justify-self:start; }
+}
 
 /* Dashboard: Fresh to share (app/(public)/admin/FreshToShare.tsx). */
 .fresh-share { margin-top:32px; }

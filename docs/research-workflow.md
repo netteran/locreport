@@ -85,7 +85,7 @@ Against the research-schema fixture, `node tests/manual-ingest.browser.cjs` chec
 
 To reproduce a preview build against the unmigrated schema, start a fresh fixture with `FIXTURE_SCHEMA=legacy node tests/fixtures/supabase.cjs` and use the same isolated build settings above. With that build running, `TEST_SCHEMA=legacy node tests/research.browser.cjs` checks public Fact Flow, RSS and the homepage, plus migration-required responses from authenticated research/publishing endpoints. The legacy fallback only handles missing new publication columns; database outages and permission errors still fail visibly.
 
-`PLAYWRIGHT_EXECUTABLE_PATH=/path/to/chromium node tests/admin-seven-areas.browser.cjs` checks the seven admin areas and compact daily dashboard, persistent fact content/source edits, the full-width directory, full source URLs, complete newsletter editing/preview, dry-run confirmation and mobile layouts against the isolated editorial fixture. Screenshots are saved under `work/admin-preview/`.
+`PLAYWRIGHT_EXECUTABLE_PATH=/path/to/chromium node tests/admin-seven-areas.browser.cjs` checks the admin areas and menus, the compose and finished-article forms, the dashboard, persistent fact content/source edits, the full-width directory, full source URLs, complete newsletter editing/preview, dry-run confirmation and mobile layouts against the isolated editorial fixture. Screenshots are saved under `work/admin-preview/`.
 
 With the fixture started as `FIXTURE_EXTRA_FACTS=450 node tests/fixtures/supabase.cjs`, `node tests/fact-flow-admin.browser.cjs` checks that `/admin/fact-flow` shows real totals and can page through every fact.
 
@@ -171,10 +171,10 @@ For public browser checks, run the isolated fixture with `FIXTURE_SCHEMA=editori
 
 Run `tests/reading-layout.browser.cjs` with the same browser and app settings to check image layouts, preserved quotations, tight/loose/nested lists and article links at 320–1440px in both themes. The editorial fixture includes images, a long headline and excerpt, and representative Markdown. Layout metrics and screenshots are saved under `work/reading-preview/`.
 
-### Seven admin areas
+### Admin areas
 
-The admin menu and workspace navigation contain Dashboard, Articles creation, Facts creation, Weekly newsletter, Monthly brief, Directory and Prompts. The dashboard runs only feed generation, ingest, market quote refresh and LLM pricing refresh, with six direct links to the other areas.
+The admin menu contains Dashboard, Data collection, Articles creation, Facts creation, Weekly newsletter, Monthly brief, Directory and Prompts (`lib/adminNav.ts`). Data collection feeds both articles and facts: Sources, Generated feeds, Evidence pool, Duplicate events. Articles creation is Compose from claim, Compose from material, Add finished article, Drafts, Published articles. The dashboard lists what is waiting for the editor, the three ways to start an article, ingest and data refreshes, and Fresh to share.
 
-Articles creation centers on the evidence pool and articles started from the editor's claim. Its local navigation follows Feed generation → Sources → Evidence pool → Draft review → Published articles. Compose and Direct entry live under Other options; embedding maintenance is folded below the main workflow. Fact backfill is under Facts creation. Monthly generation/review has its own area, including links to published briefing/report images.
+Fact backfill is under Facts creation. Monthly generation/review has its own area, including links to published briefing/report images.
 
 Fact content and original source URLs can be edited together. A fact with a linked published analysis leads to that article on Fact Flow, the homepage and RSS; original source attribution remains visible and its evidence snapshot is preserved. Manual/older direct article links remain supported. RSS keeps the stable fact permalink as its GUID even when the main destination changes.

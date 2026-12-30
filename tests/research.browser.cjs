@@ -155,12 +155,15 @@ const candidates = ids.map((id, i) => ({
       route.fulfill({
         json: {
           candidates,
-          events: [],
-          compositions: []
+          events: []
         }
       })
     )
     await page.route('**/api/compositions', (route) => {
+      if (route.request().method() === 'GET') return route.fulfill({ json: { compositions: [
+        { id: compId, title: 'Unfinished argument', status: 'editing', draft_id: null, last_error: null },
+        { id: compId, title: 'Live argument', status: 'published', draft_id: draftId, last_error: null }
+      ] } })
       const body = route.request().postDataJSON(), selected = body.candidate_ids
       Object.assign(composition, { title: body.title || '', angle: body.angle || '', personal_experience: '', claim: '', counterargument: '', own_evidence: '', draft_id: null, status: 'editing' })
       composition.composition_sources = candidates.filter(c => selected.includes(c.id)).map((snapshot, i) => ({
@@ -257,7 +260,12 @@ const candidates = ids.map((id, i) => ({
     assert.equal(checkCalls, 1, 'an arguable claim goes straight on to the draft')
     // An article can start from the claim alone, with the editor's own evidence and no source.
     generationCalls = 0
+    // The old tab address still works, and leads to its own page now.
     await page.goto(base + '/admin/candidates?tab=compositions')
+    await page.waitForURL(/\/admin\/claims/)
+    await page.getByRole('link', { name: 'Unfinished argument', exact: true }).waitFor()
+    assert.equal(await page.getByRole('link', { name: 'Live argument', exact: true }).isVisible(), false)
+    await page.getByRole('heading', { name: 'My topics', exact: true }).waitFor()
     await page.getByRole('button', { name: 'Start from your claim', exact: true }).click()
     await page.getByRole('heading', { name: 'Selected sources (0/8)', exact: true }).waitFor()
     await page.screenshot({ path: 'work/claim-first/empty.png', fullPage: true })
@@ -285,9 +293,6 @@ const candidates = ids.map((id, i) => ({
     assert.equal(await page.locator('[id="10000000-0000-4000-8000-000000000001"]').getByRole('link', {name:'Source: Primary source ↗', exact:true}).getAttribute('href'), 'https://example.test/announcement')
     await page.getByText('2 supporting sources', { exact: true }).click()
     await page.getByRole('link', { name: 'Industry publication ↗', exact: true }).waitFor()
-    await page
-      .getByRole('link', { name: 'LocReport coverage: Combined analysis →', exact: true })
-      .waitFor()
     const rss = await context.request.get(base + '/fact-flow/feed.xml')
     assert.equal(rss.status(), 200)
     const xml = await rss.text()
@@ -295,7 +300,7 @@ const candidates = ids.map((id, i) => ({
     assert.match(xml, /<guid isPermaLink="false">https:\/\/locreport.com\/fact-flow#10000000-0000-4000-8000-000000000001<\/guid>/)
     await page.goto(base + '/')
     assert.equal(await page.getByRole('link', { name: 'A sourced industry announcement.', exact: true }).getAttribute('href'), '/analysis/combined-analysis/')
-    assert.equal(await page.getByRole('link', { name: 'Original source ↗', exact: true }).getAttribute('href'), 'https://example.test/announcement')
+    assert.equal(await page.getByRole('link', { name: 'Original source ↗', exact: true }).first().getAttribute('href'), 'https://example.test/announcement')
     assert.equal(errors.length, 0, errors.join('\n'))
     console.log(
       'Browser checks passed: single/multiple/no sources, required claim fields, claim check → explicit pending drafts, manual publication boundary and sourced Fact Flow.'

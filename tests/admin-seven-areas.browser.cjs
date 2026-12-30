@@ -10,26 +10,75 @@ const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3000'
   await context.addCookies([{name:'sb-127-auth-token',url:base,value:'base64-'+Buffer.from(JSON.stringify({access_token:token,refresh_token:'fixture-refresh',expires_at:now+3600,expires_in:3600,token_type:'bearer',user})).toString('base64url')}])
   const page=await context.newPage(), errors=[];page.on('pageerror',e=>errors.push({url:page.url(),message:e.message}));page.setDefaultTimeout(30000)
   fs.mkdirSync('work/admin-preview',{recursive:true})
-  const names=['Dashboard','Articles creation','Facts creation','Weekly newsletter','Monthly brief','Directory','Prompts']
+  const names=['Dashboard','Data collection','Articles creation','Facts creation','Weekly newsletter','Monthly brief','Directory','Prompts']
   await page.goto(base+'/admin',{waitUntil:'networkidle'})
   assert.deepEqual(await page.getByRole('navigation',{name:'Admin areas',exact:true}).locator('a').allTextContents(),names)
   assert.equal(await page.locator('.admin-stat-grid').count(),0)
   assert.equal(await page.locator('.admin-action').count(),3)
-  assert.equal(await page.locator('.admin-area-card').count(),6)
+  await page.getByRole('link',{name:'1 fact to check',exact:true}).waitFor()
+  for(const name of ['Compose from claim','Compose from material','Add finished article']) await page.locator('.admin-new-article').getByRole('link',{name,exact:true}).waitFor()
   await page.getByRole('button',{name:'Toggle admin menu',exact:true}).click()
   assert.deepEqual(await page.locator('.admin-menu-dropdown a[role="menuitem"]').allTextContents(),names)
   await page.getByRole('button',{name:'Toggle admin menu',exact:true}).click()
-  await page.screenshot({path:'work/admin-preview/dashboard-seven.png',fullPage:true,animations:'disabled'})
+  await page.screenshot({path:'work/admin-preview/dashboard.png',fullPage:true,animations:'disabled'})
 
   await page.goto(base+'/admin/candidates',{waitUntil:'networkidle'})
   await page.getByRole('heading',{name:'Evidence pool',exact:true}).waitFor()
-  const workflow=page.getByRole('navigation',{name:'Article workflow',exact:true})
-  assert.deepEqual(await workflow.locator('.admin-workflow__label').allTextContents(),['1Collect','2Plan','3Write','4Publish'])
-  assert.equal(await workflow.locator('a[aria-current="page"]').textContent(),'Evidence pool')
-  await workflow.getByRole('link',{name:'Compose from material',exact:true}).waitFor({state:'visible'})
-  await workflow.getByRole('link',{name:'My topics',exact:true}).click()
-  await page.getByRole('heading',{name:'My topics',exact:true}).waitFor()
-  assert.equal(await workflow.locator('a[aria-current="page"]').textContent(),'My topics')
+  const areaTab=()=>page.getByRole('navigation',{name:'Admin areas',exact:true}).locator('a[aria-current="page"]').textContent()
+  const collection=page.getByRole('navigation',{name:'Data collection pages',exact:true}),articles=page.getByRole('navigation',{name:'Articles creation pages',exact:true})
+  assert.deepEqual(await collection.locator('a').allTextContents(),['Sources','Generated feeds','Evidence pool','Duplicate events'])
+  assert.equal(await collection.locator('a[aria-current="page"]').textContent(),'Evidence pool')
+  assert.equal(await areaTab(),'Data collection')
+  await collection.getByRole('link',{name:'Duplicate events',exact:true}).click()
+  await page.getByRole('heading',{name:'Duplicate events',exact:true}).waitFor()
+  assert.equal(await collection.locator('a[aria-current="page"]').textContent(),'Duplicate events')
+  await page.goto(base+'/admin/candidates?tab=topics',{waitUntil:'networkidle'})
+  assert.match(page.url(),/\/admin\/claims.*#topics$/,'topic emails still land on My topics')
+  assert.deepEqual(await articles.locator('a').allTextContents(),['Compose from claim','Compose from material','Add finished article','Drafts','Published articles'])
+  assert.equal(await articles.locator('a[aria-current="page"]').textContent(),'Compose from claim')
+  assert.equal(await areaTab(),'Articles creation')
+  await page.screenshot({path:'work/admin-preview/claims.png',fullPage:true,animations:'disabled'})
+
+  // Material → checked facts → draft: the facts and outlet travel with the draft, and a failed save is retried without rewriting.
+  const composed=[],saved=[],draftId='50000000-0000-4000-8000-000000000001'
+  await page.route('**/api/compose',r=>{const b=r.request().postDataJSON();composed.push(b);return r.fulfill({json:b.stage==='extract'?{facts:'- A checked fact.'}:{content:'# Written\n\nText.',title:'Written',impact_score:4,time_horizon:'now'}})})
+  await page.route('**/api/drafts',r=>{if(r.request().method()!=='POST')return r.fulfill({json:[]});saved.push(r.request().postDataJSON());return saved.length===1?r.fulfill({status:400,json:{error:'Database is busy'}}):r.fulfill({status:201,json:{id:draftId}})})
+  await page.route(`**/api/drafts/${draftId}`,r=>r.fulfill({json:{id:draftId,title:'Written',content:'Text.',status:'pending',content_type:'analysis',source_url:null,created_at:'2026-12-30T09:00:00Z',fact:null}}))
+  await page.goto(base+'/admin/compose',{waitUntil:'networkidle'})
+  await page.getByLabel('Editorial format').selectOption('brief')
+  await page.getByLabel('Material',{exact:true}).fill('Pasted material.')
+  const next=page.getByRole('button',{name:'Next: check the facts',exact:true})
+  assert.equal(await next.isDisabled(),true,'a brief needs its source')
+  assert.equal(await page.getByRole('button',{name:'+ Add another source',exact:true}).count(),0)
+  await page.getByLabel('Editorial format').selectOption('analysis')
+  await page.getByLabel('Source link',{exact:true}).fill('https://outlet.example.test/a')
+  await page.getByLabel('Source name',{exact:true}).fill('The Outlet')
+  await page.getByRole('button',{name:'+ Add another source',exact:true}).click()
+  await page.getByLabel('Source link 2',{exact:true}).fill('https://second.example.test/b')
+  await page.screenshot({path:'work/admin-preview/compose.png',fullPage:true,animations:'disabled'})
+  await next.click()
+  await page.getByLabel('Facts the article will use',{exact:true}).fill('- A corrected fact.')
+  await page.screenshot({path:'work/admin-preview/compose-facts.png',fullPage:true,animations:'disabled'})
+  await page.getByRole('button',{name:'Write the draft',exact:true}).click()
+  await page.getByText('Database is busy',{exact:true}).waitFor()
+  await page.getByRole('button',{name:'Save the draft again',exact:true}).click()
+  await page.waitForURL(`**/admin/drafts/${draftId}?impact_score=4&time_horizon=now`)
+  assert.deepEqual(composed.map(b=>b.stage),['extract','generate'])
+  assert.deepEqual(composed[1].sources,[{url:'https://outlet.example.test/a',name:'The Outlet'},{url:'https://second.example.test/b',name:''}])
+  assert.equal(saved[1].extracted_facts,'- A corrected fact.')
+  assert.equal(saved[1].source_name,'The Outlet')
+  assert.equal(await areaTab(),'Articles creation')
+
+  // A finished article opens straight in its draft.
+  let direct
+  await page.route('**/api/direct',r=>{direct=r.request().postDataJSON();return r.fulfill({status:201,json:{draft:{id:draftId},classification:{impact_score:3}}})})
+  await page.goto(base+'/admin/direct',{waitUntil:'networkidle'})
+  await page.getByLabel('Title',{exact:true}).fill('Finished')
+  await page.getByLabel('Article',{exact:true}).fill('My own text.')
+  await page.screenshot({path:'work/admin-preview/direct.png',fullPage:true,animations:'disabled'})
+  await page.getByRole('button',{name:'Save and review',exact:true}).click()
+  await page.waitForURL(`**/admin/drafts/${draftId}?impact_score=3`)
+  assert.equal(direct.content,'My own text.')
 
   const sourceUrl='https://publisher.example.test/very-long-source-path/industry-and-localization-technology/feed.xml'
   await page.route('**/api/sources',r=>r.fulfill({json:[{id:'source',name:'A complete publisher name that must remain visible in the source column',url:sourceUrl,keywords:['translation','localization','enterprise','language technology','AI'],active:true,auto_publish:false,kind:'feed',recent_drafts:0,created_at:'2026-11-01T00:00:00Z'}]}))
@@ -91,7 +140,7 @@ const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3000'
   await fact.getByRole('button',{name:'Save',exact:true}).click()
   await fact.getByText(reviewedFact,{exact:true}).waitFor()
   await page.reload({waitUntil:'networkidle'});await page.getByRole('button',{name:/^published/}).click()
-  assert.equal(await page.locator('.fact-flow-card').first().locator(`a[href="${reviewedSource}"]`).count(),1)
+  await page.locator('.fact-flow-card').first().locator(`a[href="${reviewedSource}"]`).waitFor()
 
   await page.route('**/api/digest/recipients',r=>r.fulfill({json:{subscribers:[{id:user.id,email:'reader@example.test'}]}}))
   let checks=0
@@ -124,7 +173,7 @@ const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3000'
   await page.getByRole('button',{name:'Save edition',exact:true}).click();await page.getByText('Complete edition saved.',{exact:false}).waitFor()
   await page.screenshot({path:'work/admin-preview/whole-weekly.png',fullPage:true,animations:'disabled'})
   await page.setViewportSize({width:390,height:844})
-  for(const route of ['/admin','/admin/directory','/admin/weekly','/admin/monthly']) {
+  for(const route of ['/admin','/admin/sources','/admin/claims','/admin/compose','/admin/direct','/admin/directory','/admin/weekly','/admin/monthly']) {
     await page.goto(base+route,{waitUntil:'networkidle'})
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,route+' mobile overflow')
     if(route==='/admin/directory') {
@@ -134,6 +183,6 @@ const base=process.env.TEST_BASE_URL||'http://127.0.0.1:3000'
   }
   await page.screenshot({path:'work/admin-preview/monthly-mobile.png',fullPage:true,animations:'disabled'})
   assert.deepEqual(errors,[])
-  console.log('Seven-area admin checks passed: compact daily dashboard, workflow navigation, full sources, full-width directory, persistent fact content/source editing, complete saved newsletter and preview, stale/dirty confirmation protection and mobile layouts. No email sent.')
+  console.log('Admin area checks passed: dashboard, Data collection and Articles creation menus, compose and finished-article forms, full sources, full-width directory, persistent fact content/source editing, complete saved newsletter and preview, stale/dirty confirmation protection and mobile layouts. No email sent.')
  } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

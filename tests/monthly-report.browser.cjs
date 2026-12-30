@@ -71,7 +71,7 @@ const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:3000'
     await page.locator('textarea').first().fill(reviewed);
     await citationNote.waitFor({state:'detached'});
     await page.getByRole('button',{name:/^preview$/i}).click();
-    const preview=page.locator('.prose');
+    const preview=page.locator('.article-preview .post-content');
     const link=preview.getByRole('link',{name:'pricing announcement',exact:true});
     assert.equal(await link.getAttribute('href'),evidenceUrl);
     assert.equal(await link.evaluate(a=>a.parentElement.tagName),'P');
@@ -106,7 +106,7 @@ const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:3000'
       await page.locator('textarea').fill(reviewed);
       await citationNote.waitFor({state:'detached'});
       await page.getByRole('button',{name:/^preview$/i}).click();
-      assert.equal(await page.locator('.prose a').getAttribute('href'),evidenceUrl);
+      assert.equal(await page.locator('.article-preview .post-content a').getAttribute('href'),evidenceUrl);
       await page.getByRole('button',{name:'Publish now',exact:true}).click();
       await page.getByText('Saved.',{exact:true}).waitFor();
       assert.equal(updates.length,1);assert.equal(updates[0].content,reviewed);

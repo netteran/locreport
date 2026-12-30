@@ -112,7 +112,7 @@ export interface TopicJudgement { candidate_id: string; relevance: number; role:
 /**
  * Keep one judgement per supplied candidate. A source the model skipped or garbled is recorded as
  * irrelevant, so a persistently unparseable source cannot be shortlisted (and paid for) on every run;
- * the editor can still find it in Candidates and accept it by hand.
+ * the editor can still find it in the evidence pool and accept it by hand.
  */
 export function normalizeJudgements(value: unknown, candidateIds: string[]): TopicJudgement[] {
   const list = value && typeof value === 'object' ? (value as { judgements?: unknown }).judgements : null

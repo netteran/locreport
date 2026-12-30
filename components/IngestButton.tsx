@@ -56,7 +56,7 @@ export function IngestButton({ label, sourceIds, requireConfirm, confirmMessage,
   const [githubRun, setGithubRun] = useState<IngestRunStatus | null>(null)
 
   /** Follows the GitHub run until it completes. Closing the page is safe:
-   * the run carries on and its result shows on Source candidates. */
+   * the run carries on and its result shows in the evidence pool. */
   async function followGithub(requestId: string) {
     const until = Date.now() + POLL_LIMIT_MS
     let run: IngestRunStatus | null = null
@@ -143,7 +143,7 @@ export function IngestButton({ label, sourceIds, requireConfirm, confirmMessage,
           {state === 'done' && (
             <>
               <Link href="/admin/candidates" className={`${text} underline underline-offset-2`} style={{ color: 'var(--accent)' }}>
-                Review source candidates →
+                Open the evidence pool →
               </Link>
               <Button size={size} variant="ghost" onClick={reset}>↺</Button>
             </>
@@ -192,7 +192,7 @@ export function IngestButton({ label, sourceIds, requireConfirm, confirmMessage,
             className={`${text} underline underline-offset-2`}
             style={{ color: 'var(--accent)' }}
           >
-            Review source candidates →
+            Open the evidence pool →
           </Link>
           <Button size={size} variant="ghost" onClick={reset}>↺</Button>
         </div>

@@ -104,7 +104,7 @@ test('reaching readiness marks the topic ready and emails the admin exactly once
   assert.equal(sent[0].to, 'editor@example.test')
   assert.match(sent[0].subject, /Ready to write: MTPE <rates>/)
   assert.match(sent[0].html, /MTPE &lt;rates&gt;/, 'the title is escaped in the email body')
-  assert.match(sent[0].html, /admin\/candidates\?tab=topics/)
+  assert.match(sent[0].html, /admin\/claims#topics/)
   await matching.refreshTopicStatus(service, 't1')
   assert.equal(sent.length, 1, 'no repeat email')
 

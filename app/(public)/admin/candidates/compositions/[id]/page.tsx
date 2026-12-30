@@ -18,6 +18,8 @@ export default function CompositionPage() {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [saved, setSaved] = useState(false),
+    // Decided on load, so emptying a field never folds the section while typing.
+    [optionsOpen, setOptionsOpen] = useState(false),
     // The last claim check, and the exact brief it was made for.
     [check, setCheck] = useState<{ key: string; result: ClaimCheck } | null>(null)
   const load = useCallback(async () => {
@@ -25,6 +27,7 @@ export default function CompositionPage() {
     const d = await r.json()
     if (!r.ok) throw new Error(d.error)
     setComposition(d)
+    if (d.angle?.trim() || d.title?.trim()) setOptionsOpen(true)
     setIds(d.composition_sources.map((s: { candidate_id: string }) => s.candidate_id))
   }, [id])
   useEffect(() => {
@@ -101,11 +104,11 @@ export default function CompositionPage() {
   const locked =
     busy || (!!composition && ['generating', 'published', 'abandoned'].includes(composition.status))
   return (
-    <div className="max-w-[900px] space-y-5">
-      <Link href="/admin/candidates" className="text-sm underline">
-        ← Source candidates
+    <div>
+      <Link href="/admin/claims" className="text-sm underline">
+        ← Compose from claim
       </Link>
-      <h1 className="text-2xl font-bold">Create article</h1>
+      <h1 className="mt-3">Create article</h1>
       {error && (
         <p role="alert" className="text-red-600">
           {error}
@@ -113,18 +116,10 @@ export default function CompositionPage() {
       )}
       {composition && (
         <>
-          <p className="text-sm" style={{ color: 'var(--muted)' }}>
-            You make the claim, AI builds the case for it. Generation saves a pending draft for your review.
+          <p className="admin-page__subtitle">
+            You make the claim, AI builds the case for it. The result is a draft for you to review.
           </p>
-          <label className="block">
-            Article title (used for the draft; leave empty for an AI suggestion)
-            <Input
-              value={composition.title}
-              maxLength={250}
-              disabled={locked}
-              onChange={(e) => field('title', e.target.value)}
-            />
-          </label>
+          <div className="admin-form">
           <BriefTextField name="claim" label="Your claim" required rows={2} disabled={locked}
             hint="One sentence a smart person in the industry could call wrong. “AI needs human oversight” is not one."
             value={composition.claim ?? ''} onChange={value => field('claim', value)} />
@@ -134,34 +129,10 @@ export default function CompositionPage() {
           <BriefTextField name="counterargument" label="Best argument against you" required rows={3} disabled={locked}
             hint="What would the smartest person who disagrees say, and what would change your mind?"
             value={composition.counterargument ?? ''} onChange={value => field('counterargument', value)} />
-          <BriefTextField name="own_evidence" label="Your own evidence" rows={6} disabled={locked}
-            hint="Paste notes, quotes, figures or links. It counts the same as a source from the pool. Links are opened and read (up to 5). It is sent to OpenAI to write the article, so leave out anything confidential. The writer is told to keep private names out unless you say they may be used; check the draft for them."
-            value={composition.own_evidence ?? ''} onChange={value => field('own_evidence', value)} />
-          <details open={!!composition.angle.trim() || undefined}>
-            <summary className="cursor-pointer text-sm" style={{ color: 'var(--muted)' }}>Background notes (optional)</summary>
-            <div className="mt-2">
-              <BriefTextField name="angle" label="Background notes" rows={6} disabled={locked}
-                hint="Who it is for, what to compare, how to structure it. Notes from My topics arrive here."
-                value={composition.angle} onChange={value => field('angle', value)} />
-            </div>
-          </details>
-          <label className="block">
-            Target words
-            <Input
-              type="number"
-              min={600}
-              step={100}
-              value={composition.target_words}
-              disabled={locked}
-              onChange={(e) => field('target_words', Number(e.target.value))}
-            />
-          </label>
-          <p className="text-xs" style={{ color: 'var(--muted)' }}>
-            This is a soft target; the evidence determines the useful length. A focused article
-            from one source can be shorter than a broader analysis. There is no upper limit, but one
-            generation pass tops out at roughly 8,000–10,000 words.
-          </p>
-          <h2 className="font-semibold">Selected sources ({ids.length}/8)</h2>
+          <section className="admin-form__section" aria-labelledby="evidence-title">
+          <h2 id="evidence-title">Evidence</h2>
+          <p className="text-sm" style={{ color: 'var(--muted)' }}>At least one source from the pool, or your own evidence.</p>
+          <h3 className="text-sm font-semibold">Selected sources ({ids.length}/8)</h3>
           {ids.map((sourceId, index) => {
             const s =
               composition.composition_sources?.find((s) => s.candidate_id === sourceId)?.snapshot ||
@@ -225,6 +196,31 @@ export default function CompositionPage() {
             setIds(current => [...current, source.id])
             setSaved(false)
           }} />
+          <BriefTextField name="own_evidence" label="Your own evidence" rows={6} disabled={locked}
+            hint="Paste notes, quotes, figures or links. It counts the same as a source from the pool. Links are opened and read (up to 5). It is sent to OpenAI to write the article, so leave out anything confidential. The writer is told to keep private names out unless you say they may be used; check the draft for them."
+            value={composition.own_evidence ?? ''} onChange={value => field('own_evidence', value)} />
+          </section>
+          <details className="admin-form__section admin-form__options" open={optionsOpen}>
+            <summary>Title, notes and length <span>(optional)</span></summary>
+            <div>
+              <label className="block text-sm">
+                Article title
+                <Input value={composition.title} maxLength={250} disabled={locked} placeholder="AI suggests one if empty"
+                  onChange={(e) => field('title', e.target.value)} />
+              </label>
+              <BriefTextField name="angle" label="Background notes" rows={6} disabled={locked}
+                hint="Who it is for, what to compare, how to structure it. Notes from My topics arrive here."
+                value={composition.angle} onChange={value => field('angle', value)} />
+              <label className="block text-sm">
+                Target words
+                <Input type="number" min={600} step={100} value={composition.target_words} disabled={locked}
+                  onChange={(e) => field('target_words', Number(e.target.value))} />
+              </label>
+              <p className="text-xs" style={{ color: 'var(--muted)' }}>
+                A soft target: the evidence decides the useful length. One pass tops out at roughly 8,000–10,000 words.
+              </p>
+            </div>
+          </details>
           {currentCheck && <ClaimCheckResult check={currentCheck} />}
           {gaps.length > 0 && <p className="text-sm" style={{ color: 'var(--muted)' }}>Still needed before generating: {gaps.join(', ')}.</p>}
           {composition.last_error && (
@@ -286,6 +282,7 @@ export default function CompositionPage() {
             {saved && <span className="text-sm">Brief saved</span>}
             <Button
               variant="ghost"
+              className="sm:ml-auto"
               disabled={locked}
               onClick={() =>
                 action(async () => {
@@ -295,12 +292,13 @@ export default function CompositionPage() {
                     body: JSON.stringify({ status: 'abandoned' })
                   })
                   if (!r.ok) throw new Error((await r.json()).error)
-                  router.push('/admin/candidates')
+                  router.push('/admin/claims')
                 })
               }
             >
               Abandon & release sources
             </Button>
+          </div>
           </div>
         </>
       )}

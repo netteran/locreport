@@ -53,7 +53,7 @@ const ids = [1, 2, 3].map(n => `70000000-0000-4000-8000-${String(n).padStart(12,
       auto_collect: true, recent_drafts: 0,
       podcast_config: i === 2 ? { ignore_before: '2026-11-01' } : null
     })) }))
-    await page.route('**/api/candidates', route => route.fulfill({ json: { candidates: [], events: [], compositions: [] } }))
+    await page.route('**/api/candidates', route => route.fulfill({ json: { candidates: [], events: [] } }))
     await page.route('**/api/ingest*', route => {
       calls.push({ path: '/api/ingest', sources: new URL(route.request().url()).searchParams.get('sources') })
       const detail = { id: ids[0], name: 'RSS publisher 1', url: 'https://publisher1.example.test/feed', status: 'ok',

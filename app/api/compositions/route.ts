@@ -6,6 +6,24 @@ import { checked } from '@/lib/research'
 import { claimMigrationProblem, singleSourceMigrationProblem } from '@/lib/researchSchema'
 import { BRIEF_FIELD_LIMITS, EDITORIAL_DIRECTION_LIMIT } from '@/lib/compositionBrief'
 
+/** The editor's articles, newest first. `claim` is left out until its migration is applied. */
+export async function GET() {
+  if (!(await requireAdmin())) return unauthorized()
+  try {
+    const service = createServiceClient()
+    const schemaResponse = await requireResearchSchema(service)
+    if (schemaResponse) return schemaResponse
+    const list = (columns: string) => service.from('compositions').select(columns)
+      .neq('status', 'abandoned').order('created_at', { ascending: false }).limit(100)
+    const columns = 'id,title,status,draft_id,last_error'
+    let result = await list(`${columns},claim`)
+    if (claimMigrationProblem(result.error)) result = await list(columns)
+    return NextResponse.json({ compositions: checked(result) || [] })
+  } catch (e) {
+    return NextResponse.json({ error: String(e) }, { status: 500 })
+  }
+}
+
 export async function POST(req: NextRequest) {
   const user = await requireAdmin()
   if (!user) return unauthorized()

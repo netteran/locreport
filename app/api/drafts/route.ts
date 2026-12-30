@@ -17,7 +17,7 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   if (!await requireAdmin()) return unauthorized()
-  const { content, source_url, title: providedTitle, contentType = 'analysis' } = await req.json()
+  const { content, source_url, title: providedTitle, contentType = 'analysis', source_name, extracted_facts } = await req.json()
   if (typeof content !== 'string' || !isContentType(contentType) || contentType === 'report') {
     return NextResponse.json({ error: 'Provide content and choose brief or analysis. Create reports in the monthly reporting workspace.' }, { status: 400 })
   }
@@ -27,7 +27,10 @@ export async function POST(req: NextRequest) {
   const slug = await uniqueSlug(slugify(title), 'drafts', supabase)
   const { data, error } = await supabase
     .from('drafts')
-    .insert({ title, slug, content, source_url: source_url ?? null, content_type: contentType, status: 'pending' })
+    .insert({ title, slug, content, source_url: source_url ?? null, content_type: contentType, status: 'pending',
+      // The outlet to credit, and the checked facts a re-run must reuse rather than re-derive.
+      ...(typeof source_name === 'string' && source_name.trim() ? { source_name: source_name.trim() } : {}),
+      ...(typeof extracted_facts === 'string' && extracted_facts.trim() ? { extracted_facts } : {}) })
     .select()
     .single()
 

@@ -207,27 +207,30 @@ Several tools and other sections use co-located client components:
 
 | Path | Purpose |
 |---|---|
-| `/admin` | Dashboard: stats banner + a compact action list (`.admin-actions` in `style.css`). Each row is title + controls; the long description collapses behind the title toggle, while confirmation panels and result messages always render inline. Actions: ingest, embeddings backfill, monthly report, digest send (weekly, with a recipient dropdown — All subscribers or one address — a **View sample** button opening `/api/digest/preview` and a **Past sends →** link to `/admin/digest-history`), Fact Flow backfill (one slug, or **Backfill all** to walk every article still missing its fact), market quotes, LLM pricing. Below them, **Fresh to share** (`app/(public)/admin/FreshToShare.tsx`, 2026-12-10): four columns (Facts, Briefs, Analysis, Reports) of the latest 6 published items, each with the compact X / LinkedIn share pills. The old grid of area link cards was removed (the admin nav already links every area) |
+| `/admin` | Dashboard: **Waiting for you**, the three ways to start an article, then a compact action list (`.admin-actions` in `style.css`). Each row is title + controls; the long description collapses behind the title toggle, while confirmation panels and result messages always render inline. Actions: ingest, embeddings backfill, monthly report, digest send (weekly, with a recipient dropdown — All subscribers or one address — a **View sample** button opening `/api/digest/preview` and a **Past sends →** link to `/admin/digest-history`), Fact Flow backfill (one slug, or **Backfill all** to walk every article still missing its fact), market quotes, LLM pricing. Below them, **Fresh to share** (`app/(public)/admin/FreshToShare.tsx`, 2026-12-10): four columns (Facts, Briefs, Analysis, Reports) of the latest 6 published items, each with the compact X / LinkedIn share pills. The old grid of area link cards was removed (the admin nav already links every area) |
 | `/admin/articles` | Article list management. Checkbox per row + select-all for bulk delete; every delete (single or bulk, and `DELETE /api/articles/[id]`) goes through `lib/deleteArticles.ts`, which deletes the articles' Fact Flow facts with them |
 | `/admin/articles/[id]` | Edit individual article |
 | `/admin/reports` | Report lead images. Annual reports (static pages, no `articles` row) get an inline `ImageDropzone` + alt text saved via `/api/reports/image`; monthly reports are listed with their current thumbnail and an **Add/Change image** link to `/admin/articles/[id]` |
 | `/admin/drafts` | Draft review queue (pending/approved/rejected) |
 | `/admin/drafts/[id]` | Edit/approve/reject individual draft |
-| `/admin/compose` | Manually write a new article |
+| `/admin/claims` | Compose from claim: start an article from your own claim, articles in progress, My topics |
+| `/admin/compose` | Compose from material: paste text → check extracted facts → draft |
 | `/admin/prompts` | Edit LLM system prompts stored in DB |
 | `/admin/sources` | One compact, filterable table of every source (feeds + podcasts, active + disabled). Columns: **Batch** (active feeds grouped by 3 in creation order; podcasts/disabled show —), source (name · URL on one line), type, **Fetch** (last ingest fetch health — see `rss_sources`), keywords (podcasts: baseline date), drafts in 30 d, **Auto** checkbox, and xs action buttons (Ingest, Episodes for podcasts, Edit, Enable/Disable, ×). Filters: text, type, status (default Active), auto, batch — picking a batch shows an **Ingest batch N** button. Every column header sorts on click (ascending → descending → back to creation order; empty values sink). **Disable** sets `active=false` — kept, skipped by ingest, re-enable any time; **× Delete** removes the row, and `drafts.source_feed_id` is `ON DELETE SET NULL`, so its drafts/articles survive but lose the source link (30d count, podcast-style Re-run on pending podcast drafts, and the `LocReport Industry Desk` author that `approveDraft` gives sourced drafts). Edit and a podcast's Episodes open as a panel row under the source. The add form sits on top behind **+ Add**. See Auto-Publish and Podcasts below |
 | `/admin/scraped-feeds` | Feed generator: generated **feeds** (HTML selectors or keyword-refiltered feeds) published at `/api/feeds/[name]`. Deliberately says "feeds", never "sources", so it is not confused with `/admin/sources` — the old `/admin/scraped-sources` path 301s here via `vercel.json`. Per-feed and run-all triggers, inline JSON config editor, an **Add to Sources** button per feed, and a badge showing whether ingest can see it (`in Sources` / `not in Sources` / `0 items`) |
-| `/admin/direct` | Direct article ingestion tool |
+| `/admin/direct` | Add finished article: saved as written, opens as a draft |
 | `/admin/digest-history` | Read-only archive of every past Weekly send, grouped by issue (period) and newest first. Each row is one subscriber's copy (identical content since 2026-09-25, when per-subscriber preferences were removed) — subject, article count, and a **View** link that opens the exact stored HTML in a new tab via `/api/digest/history/[id]`. Rows from before the `subject`/`html` snapshot columns existed (`supabase/migrations/20260917_digest_sends_html.sql`) show with no View link rather than a reconstructed guess |
 | `/admin/fact-flow` | Direct management of every `facts` row (`FactFlowAdmin.tsx`; 100 per page with **Load more**, badge totals counted by the database via `GET /api/facts?status=`): edit content inline, link/unlink to an article by slug, delete, or add a hand-written fact. The pending list has **Reject all pending** (with a confirm step; keeps `review_reason`, deletes nothing). **The link/add actions do not check whether the target article already has a fact** — using them on an article that already has one creates a second, both now public. This surface predates the one-fact-per-article guarantee and was never updated to respect it; be careful with it (see the duplicate-facts note under Fact Flow) |
 
-**Articles creation menu (2026-12-03).** `lib/adminNav.ts` → `ARTICLE_STAGES` is the single sub-menu for the
-Articles creation area, grouped by workflow stage: **Collect** (Sources, Generated feeds, Evidence pool, Duplicate
-events) → **Plan** (My topics) → **Write** (In progress, Compose from material, Add finished
-article) → **Publish** (Drafts to review, Published articles). The `/admin/candidates` tabs are plain menu links
-(`?tab=topics|compositions|events`; no tab = Evidence pool), read with `useSearchParams`, so the page has no
-tab buttons of its own. URLs are unchanged. The embeddings backfill lives under Article maintenance on
-`/admin/articles`.
+**Data collection and Articles creation (2026-12-30, owner's call).** Two admin tabs, defined in `lib/adminNav.ts`,
+because collected sources feed facts as well as articles. **Data collection**: Sources, Generated feeds, Evidence pool,
+Duplicate events (`/admin/candidates?tab=events`). **Articles creation**: Compose from claim (`/admin/claims`: articles in
+progress + My topics), Compose from material (`/admin/compose`), Add finished article (`/admin/direct`), Drafts, Published
+articles. The claim editor stays at `/admin/candidates/compositions/[id]`; the old `?tab=topics|compositions` addresses
+redirect in `next.config.ts`. Both writing forms save a draft and open it: title, slug, publisher, image, impact and
+preview belong to the draft page, so don't add them to the forms again. Compose from material also stores the checked
+facts (`drafts.extracted_facts`) and the outlet (`source_name`). The dashboard opens with **Waiting for you**
+(`WaitingForYou.tsx`), which shows only non-zero counts.
 
 ### API Routes (`app/api/`)
 
@@ -259,6 +262,7 @@ tab buttons of its own. URLs are unchanged. The embeddings backfill lives under 
 | `/api/podcasts/[id]/ingest` | POST | Step 1 of 2. Admin session only — **never CRON_SECRET**. Gemini goes through one episode (`{episode_id, transcript?, youtube_url?, force?}`) and the notes are saved on a new **pending** draft (placeholder body); see Podcasts below |
 | `/api/podcasts/[id]/write` | POST | Step 2 of 2. Admin session only. Writes the article into that draft from its stored notes (`{draft_id}`) — text-only, never re-sends the episode |
 | `/api/podcasts/auto` | POST/GET | One unit of automatic podcast work per call (write up a notes-only draft and publish it if Auto, or take one new post-baseline episode through step 1); repeat until `{action:'idle'}`. CRON_SECRET → every active podcast with `auto_publish`; admin `?id=` → that source (the row's Ingest button) |
+| `/api/compositions` | GET/POST | Admin-only. GET lists the editor's claim-first articles; POST starts one |
 | `/api/topics` | GET/POST | Admin-only editor topics (**My topics**). GET: topics with matches + readiness; `?summary=1` → `{ready}` for the nav badge. POST: create, describe the evidence it needs, match the existing pool. See Editor Topics below |
 | `/api/topics/[id]` | PATCH/DELETE | Admin-only. PATCH `{action}`: `update`, `status`, `decision` (accept/reject a match), `match` (find more now), `composition` (link the composition started from it) |
 | `/api/stats` | GET | Dashboard stats: article/draft/source counts |
@@ -1466,7 +1470,7 @@ model text. The only prefill is a My topics brief of ≤300 characters, which th
 
 ## Editor Topics (My topics)
 
-The **My topics** tab on `/admin/candidates` lets the editor propose a topic (title, what they want to say,
+The **My topics** section of `/admin/claims` lets the editor propose a topic (title, what they want to say,
 optional key terms, optional ready email) and leaves gathering the evidence to the pipeline. It is separate
 from Create article: a topic is the editor's angle and accumulates sources over time before writing starts.
 Topics only search the existing candidate pool — no per-topic web or
@@ -1489,7 +1493,7 @@ migration `20261201_editorial_topics.sql`):
   `event_id` count once) from ≥2 publishers, counting relevance ≥2 or editor-accepted matches. The topic
   moves between `watching` and `ready` automatically; `paused`/`closed` are the editor's. The admin nav
   shows a badge with the ready count, and an opted-in topic emails `ADMIN_EMAIL` once (`notified_at`).
-- **Start composition** preselects accepted matches (else the strongest useful ones, max 8) and hands the
+- **Start article** preselects accepted matches (else the strongest useful ones, max 8) and hands the
   brief, every source contribution and the remaining gaps to the normal composition flow.
 
 **Used sources stay usable (owner's call, 2026-11-25).** A source used in a published article is

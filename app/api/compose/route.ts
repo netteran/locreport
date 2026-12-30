@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
     if (!isContentType(contentType) || contentType === 'report') {
       return NextResponse.json({ error: 'Choose brief or analysis for this story.' }, { status: 400 })
     }
-    const { facts, title, sourceName, extraUrl1, extraSourceName1, extraUrl2, extraSourceName2 } = body
+    const { facts, title } = body
     const basePrompt = await getPrompt('prompt_industry', DEFAULT_INDUSTRY_PROMPT)
 
     const editorialPrompt = extraPrompt
@@ -62,11 +62,10 @@ export async function POST(req: NextRequest) {
     const format = contentType === 'brief' ? BRIEF_PROTOCOL : ANALYSIS_PROTOCOL
     const systemPrompt = `${editorialPrompt}\n\n${EDITORIAL_STYLE_GUIDANCE}\n\nFollow this editorial format: ${format}`
 
-    const sources = [
-      sourceUrl ? { url: sourceUrl, name: sourceName?.trim() || null } : null,
-      extraUrl1?.trim() ? { url: extraUrl1.trim(), name: extraSourceName1?.trim() || null } : null,
-      extraUrl2?.trim() ? { url: extraUrl2.trim(), name: extraSourceName2?.trim() || null } : null,
-    ].filter(Boolean) as { url: string; name: string | null }[]
+    const sources = (Array.isArray(body.sources) ? body.sources : [])
+      .filter((s: unknown): s is { url: string; name?: string } => typeof (s as { url?: unknown })?.url === 'string' && !!(s as { url: string }).url.trim())
+      .slice(0, 3)
+      .map((s: { url: string; name?: string }) => ({ url: s.url.trim(), name: s.name?.trim() || null })) as { url: string; name: string | null }[]
 
     if (contentType === 'brief' && sources.length !== 1) {
       return NextResponse.json({ error: 'An industry brief needs one original source.' }, { status: 400 })
