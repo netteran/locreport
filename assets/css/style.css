@@ -203,7 +203,6 @@ hr {
   margin: 0 auto;
 }
 article.page:has(.signals-index-grid) { max-width: var(--site-max-width); }
-article.page:has(.dir-grid) { max-width: var(--site-max-width); overflow-x: hidden; }
 
 /* ── Site Header ────────────────────────────────────────── */
 .site-header {
@@ -5497,33 +5496,6 @@ article.page > h1 {
 .filter-chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 
 /* ── Directory ─────────────────────────────────────────────── */
-.dir-controls { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; margin-bottom: var(--space-5); padding: var(--space-4); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
-.dir-search-wrap { position: relative; flex: 1; min-width: 200px; }
-.dir-search-wrap svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
-.dir-search { width: 100%; padding: 10px 12px 10px 38px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 0.95rem; font-family: inherit; outline: none; box-sizing: border-box; }
-.dir-search:focus { border-color: var(--accent); }
-.dir-sort { padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 0.875rem; font-family: inherit; cursor: pointer; outline: none; }
-.dir-cats { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-5); }
-.dir-cat-btn { padding: 6px 14px; border-radius: 100px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 0.78rem; font-weight: 700; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
-.dir-cat-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-.dir-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-4); }
-.dir-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-4) var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); transition: box-shadow 0.18s, border-color 0.18s; text-decoration: none; color: inherit; position: relative; }
-.dir-card:hover { box-shadow: var(--card-shadow-hover); border-color: var(--accent); }
-.dir-card-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.dir-card-name { font-size: 1rem; font-weight: 800; color: var(--accent); text-decoration: none; }
-.dir-card:hover .dir-card-name { text-decoration: underline; }
-.dir-card-cat { font-size: 0.65rem; font-weight: 700; padding: 2px 8px; border-radius: 100px; background: var(--accent-soft); color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em; }
-.dir-card-meta { font-size: 0.75rem; color: var(--muted); display: flex; gap: var(--space-3); flex-wrap: wrap; }
-.dir-card-desc { font-size: 0.82rem; color: var(--muted); line-height: 1.6; margin: 0; flex: 1; }
-.dir-card-type { font-size: 0.72rem; color: var(--muted); }
-.dir-card-arrow { display: flex; align-items: center; justify-content: flex-end; color: var(--muted); opacity: 0; transition: opacity 0.15s, color 0.15s; }
-.dir-card:hover .dir-card-arrow { opacity: 1; color: var(--accent); }
-.dir-card-header { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); }
-.dir-card-logo { width: 68px; height: 68px; object-fit: contain; border-radius: var(--radius-sm); border: 1px solid var(--border); padding: 6px; background: var(--bg); flex-shrink: 0; }
-.dir-card-logo-fallback { width: 68px; height: 68px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--accent-soft); color: var(--accent); font-size: 1.6rem; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-family: var(--font-display); }
-.dir-card-header-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.dir-card-footer { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: var(--space-2); border-top: 1px solid var(--border); }
-.dir-count { font-size: 0.82rem; color: var(--muted); margin-bottom: var(--space-4); }
 
 /* Directory entry detail page */
 .dir-breadcrumb-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-6); flex-wrap: wrap; }
@@ -5649,7 +5621,6 @@ h1, h2, h3, h4,
 .intelligence-implications-title,
 .role-picker-title,
 .role-picker-inline-label,
-.dir-card-cat,
 .pricing-provider-chip,
 .report-card__type,
 .capability-number,
@@ -5675,7 +5646,6 @@ kbd, code {
 
 /* ── Warm pills — the only deliberately "in-colour" chips ── */
 .intel-link-card__eyebrow,
-.dir-card-cat,
 .research-domain-tag {
   background: var(--warm-soft);
   color: var(--warm-strong);
@@ -5684,7 +5654,6 @@ kbd, code {
 /* ── Unified filter / segmented controls (one slick system) ── */
 .topic-pill,
 .market-filter-btn,
-.dir-cat-btn,
 .filter-chip,
 .role-pill,
 .role-pill-sm,
@@ -5704,7 +5673,6 @@ kbd, code {
 }
 .topic-pill:hover,
 .market-filter-btn:hover:not(.active),
-.dir-cat-btn:hover:not(.active),
 .filter-chip:hover:not(.active),
 .role-pill:hover,
 .role-pill-sm:hover,
@@ -5717,7 +5685,6 @@ kbd, code {
 }
 .topic-pill.active,
 .market-filter-btn.active,
-.dir-cat-btn.active,
 .filter-chip.active,
 .role-pill.active,
 .role-pill-sm.active,
@@ -5728,7 +5695,6 @@ kbd, code {
 }
 [data-theme="dark"] .topic-pill.active,
 [data-theme="dark"] .market-filter-btn.active,
-[data-theme="dark"] .dir-cat-btn.active,
 [data-theme="dark"] .filter-chip.active,
 [data-theme="dark"] .role-pill.active,
 [data-theme="dark"] .role-pill-sm.active,
@@ -5739,13 +5705,13 @@ kbd, code {
 [data-theme="dark"] .market-filter-btn.active .market-filter-count { background: rgba(0,0,0,0.18); color: #0B0B0D; }
 
 /* ── Unified text inputs / selects across the tools ── */
-.dir-search, .dir-sort, .pcfg-select, .pcfg-words {
+.pcfg-select, .pcfg-words {
   border-radius: var(--radius-md);
   font-family: var(--font-ui);
   background: var(--bg-secondary);
   border-color: var(--hairline);
 }
-.dir-search:focus, .dir-sort:focus, .pcfg-select:focus, .pcfg-words:focus {
+.pcfg-select:focus, .pcfg-words:focus {
   border-color: var(--accent);
   background: var(--bg);
   box-shadow: 0 0 0 3px var(--accent-soft);

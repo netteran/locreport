@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin, unauthorized } from '@/lib/adminAuth'
 import { createClient } from '@/lib/supabase/server'
 import { DIRECTORY } from '@/lib/data/directory'
+import { readFeatured, writeFeatured } from '@/lib/directoryFeaturedStore'
 import { revalidateDirectorySurfaces } from '@/lib/revalidate'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
@@ -20,6 +21,17 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ slu
   if (staticEntry) return NextResponse.json(staticEntry)
 
   return NextResponse.json({ error: 'Not found' }, { status: 404 })
+}
+
+// Keeps a renamed company in its featured place. The rename itself is already
+// saved, so a failure here is logged rather than reported as a failed edit.
+async function moveFeatured(from: string, to: string) {
+  try {
+    const slugs = await readFeatured()
+    if (slugs.includes(from)) await writeFeatured(slugs.map(s => (s === from ? to : s)))
+  } catch (err) {
+    console.error('[directory] could not move the featured place:', err)
+  }
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
@@ -45,6 +57,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ sl
 
   if (updateError) return NextResponse.json({ error: updateError.message }, { status: 500 })
   if (updated) {
+    if (updated.slug !== slug) await moveFeatured(slug, updated.slug)
     // Both slugs: the form allows renaming, which leaves the old URL cached.
     revalidateDirectorySurfaces(slug, updated.slug)
     return NextResponse.json(updated)

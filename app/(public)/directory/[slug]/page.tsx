@@ -88,8 +88,6 @@ export default async function DirectoryEntryPage({ params }: { params: Promise<{
 
   const catLabel = CAT_DISPLAY[entry.category] ?? entry.category
   const listed = locstockByDirectorySlug(entry.slug)
-  const domain = entry.website.replace(/^https?:\/\//, '').replace(/\/.*$/, '')
-  const logoUrl = `https://logo.clearbit.com/${domain}`
   const rename = renameNote(entry.slug)
   const { coverage, mentions } = await getCompanyArticles(createPublicClient(), entry.name)
 
@@ -117,7 +115,7 @@ export default async function DirectoryEntryPage({ params }: { params: Promise<{
         <div className="dir-entry-hero-aside">
           {/* Market tile — only for publicly listed companies tracked on LocStock */}
           {listed && <MarketCard company={listed} />}
-          <DirectoryLogo domain={domain} name={entry.name} logoUrl={entry.logo_url} website={entry.website} />
+          <DirectoryLogo name={entry.name} logoUrl={entry.logo_url} website={entry.website} />
         </div>
       </div>
 
