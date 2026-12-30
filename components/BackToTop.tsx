@@ -17,10 +17,9 @@ export function BackToTop() {
     <button
       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
       aria-label="Back to top"
+      className="back-to-top"
       style={{
         position: 'fixed',
-        bottom: '1.75rem',
-        right: '1.75rem',
         zIndex: 50,
         width: '2.75rem',
         height: '2.75rem',
