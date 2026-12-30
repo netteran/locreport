@@ -1,0 +1,130 @@
+/* /directory: two featured places, then search and the full listing. */
+
+/* Header: the shared tinted page heading, flattened so the featured companies lead. */
+.public-shell .dir-hero.public-page-heading {
+  padding: 8px 0 0;
+  margin-bottom: 32px;
+  background: none;
+  border-radius: 0;
+}
+.public-shell .dir-hero.public-page-heading h1 {
+  font: 700 clamp(1.9rem, 4.5vw, 2.6rem)/1.1 var(--font-display);
+  letter-spacing: -.025em;
+}
+.public-shell .dir-hero.public-page-heading p { margin-top: 8px; }
+
+.dir-page .dir-section-title {
+  margin: 0;
+  color: var(--text);
+  font: 700 1.25rem/1.3 var(--font-display);
+  letter-spacing: -.01em;
+}
+.dir-page .dir-meta { margin: 0; color: var(--muted); font-size: .8125rem; line-height: 1.5; }
+
+.dir-page .dir-logo {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 5px;
+  object-fit: contain;
+  /* Logos are drawn for light backgrounds, so the tile stays white in dark mode. */
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.dir-page .dir-logo--initial {
+  background: var(--bg-secondary);
+  color: var(--accent);
+  font: 700 1.25rem/1 var(--font-display);
+}
+
+/* Featured */
+.dir-featured { margin-bottom: 48px; }
+.dir-featured-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 16px; }
+.dir-feature {
+  display: flex;
+  gap: 24px;
+  min-height: 188px;
+  padding: 28px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color .15s;
+}
+.dir-feature-body { display: flex; flex-direction: column; min-width: 0; }
+.dir-page .dir-feature .dir-logo { width: 88px; height: 88px; padding: 10px; border-radius: var(--radius-lg); }
+.dir-page .dir-feature .dir-logo--initial { font-size: 2.25rem; }
+.dir-page .dir-feature-name {
+  margin: 0 0 4px;
+  color: var(--text);
+  font: 700 1.375rem/1.25 var(--font-display);
+  letter-spacing: -.015em;
+}
+.dir-page .dir-feature-desc { margin: 12px 0 0; color: var(--text); font-size: 1rem; line-height: 1.6; }
+.dir-feature-more { margin-top: auto; padding-top: 14px; color: var(--accent); font-size: .875rem; font-weight: 600; }
+.dir-feature--empty { background: transparent; border-style: dashed; }
+.dir-page .dir-feature--empty :is(.dir-feature-name, .dir-feature-desc) { color: var(--muted); }
+.dir-page .dir-logo--empty { background: var(--bg-secondary); border-style: dashed; color: var(--muted); }
+
+/* Search and listing */
+.dir-list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.dir-page .dir-count { margin: 0; color: var(--muted); font-size: .875rem; }
+.dir-controls { display: flex; gap: 12px; margin: 16px 0 20px; }
+.dir-search-wrap { position: relative; flex: 1; min-width: 0; }
+.dir-search-wrap svg { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.dir-search, .dir-select {
+  box-sizing: border-box;
+  height: 48px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  /* 16px keeps iOS from zooming in on focus. */
+  font: 400 1rem/1.4 var(--font-ui);
+}
+.dir-search { width: 100%; padding: 0 14px 0 46px; }
+.dir-select { min-width: 0; padding: 0 12px; cursor: pointer; }
+.dir-search:focus, .dir-select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+.dir-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 16px; }
+.dir-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color .15s;
+}
+:is(.dir-card, a.dir-feature):hover { border-color: var(--accent); }
+:is(.dir-card, a.dir-feature):hover :is(.dir-card-name, .dir-feature-name) { color: var(--accent); }
+.dir-card-head { display: flex; align-items: center; gap: 14px; }
+.dir-card-title { min-width: 0; }
+.dir-page .dir-card-name { margin: 0; color: var(--text); font: 700 1.0625rem/1.3 var(--font-display); }
+.dir-page .dir-card-desc { flex: 1; margin: 0; color: var(--text); font-size: .9375rem; line-height: 1.55; }
+
+.dir-empty { padding: 48px 20px; border: 1px solid var(--border); border-radius: 12px; text-align: center; }
+.dir-page .dir-empty p { margin: 0 0 12px; color: var(--muted); }
+.dir-empty button { padding: 8px 4px; background: none; border: 0; color: var(--accent); font: 600 .9375rem/1.4 var(--font-ui); cursor: pointer; }
+.dir-empty button:hover { text-decoration: underline; }
+
+@media (max-width: 760px) {
+  .dir-featured { margin-bottom: 36px; }
+  .dir-featured-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .dir-feature { gap: 16px; min-height: 0; padding: 20px; }
+  .dir-page .dir-feature .dir-logo { width: 60px; height: 60px; padding: 7px; }
+  .dir-page .dir-feature .dir-logo--initial { font-size: 1.5rem; }
+  .dir-page .dir-feature-name { font-size: 1.1875rem; }
+  .dir-page .dir-feature-desc { font-size: .9375rem; }
+  .dir-controls { flex-wrap: wrap; gap: 10px; }
+  .dir-search-wrap { flex-basis: 100%; }
+  .dir-select { flex: 1 1 0; }
+}

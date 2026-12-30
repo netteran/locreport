@@ -1,7 +1,10 @@
 import type { Metadata } from 'next'
 import { fetchDirectoryEntries } from '@/lib/directory'
 import { createPublicClient } from '@/lib/supabase/server'
-import { DirectoryClient } from './DirectoryClient'
+import { featuredEntries } from '@/lib/directoryFeatured'
+import { DirectoryClient, type DirectoryListing } from './DirectoryClient'
+import { FeaturedCompanies } from './FeaturedCompanies'
+import './directory.css'
 
 // Only directory rows feed this page, and every directory edit revalidates it on
 // demand (lib/revalidate.ts), so the window is a safety net. The page is ~400 KB,
@@ -14,23 +17,25 @@ export const metadata: Metadata = {
   alternates: { canonical: '/directory' },
 }
 
-async function getEntries() {
-  const supabase = createPublicClient()
-  return fetchDirectoryEntries(supabase)
+async function getListings(): Promise<DirectoryListing[]> {
+  const entries = await fetchDirectoryEntries(createPublicClient())
+  return entries.map(({ name, slug, category, description, founded, hq, logo_url }) => (
+    { name, slug, category, description, founded, hq, logo_url }
+  ))
 }
 
 export default async function DirectoryPage() {
-  const entries = await getEntries()
+  const entries = await getListings()
+  const featured = featuredEntries(entries)
 
   return (
-    <main className="container public-page">
-      <header className="public-page-heading">
+    <main className="container public-page dir-page">
+      <header className="public-page-heading dir-hero">
         <h1>Language Technology Directory</h1>
-        <p>
-          {entries.length} tools &amp; companies — TMS platforms, CAT tools, AI translation engines, LSPs, interpreting platforms, and more. Click any entry for the full profile.
-        </p>
+        <p>The companies and tools behind translation, localization, interpreting and language AI.</p>
       </header>
-      <DirectoryClient entries={entries} />
+      <FeaturedCompanies places={featured} />
+      <DirectoryClient entries={entries} featuredSlugs={featured.flatMap(e => e ? [e.slug] : [])} />
     </main>
   )
 }

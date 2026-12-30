@@ -178,7 +178,7 @@ vercel.json              — Build config + 301 redirects. No `crons` key: sched
 | `/reports/monthly` | `reports/monthly/page.tsx` | Dynamic monthly reports from DB |
 | `/locstock` | `locstock/page.tsx` | Market index + Recharts |
 | `/llm-pricing` | `llm-pricing/page.tsx` | Interactive LLM pricing simulator + history chart |
-| `/directory` | `directory/page.tsx` | 31 localization tech vendors |
+| `/directory` | `directory/page.tsx` | Two **featured places** on top, then search (plus category and sort selects) and every other company. A featured place is a directory slug in `FEATURED_COMPANIES` (`lib/directoryFeatured.ts`); `null` shows a placeholder card (both are placeholders since 2026-12-30). A featured company is left out of the plain listing but still found by search and category. Styles: `directory/directory.css`. The page passes only card fields to the client, so the cached page stays small. No Clearbit logos: that API was shut down in Dec 2025, so a company without `logo_url` shows its initial |
 | `/directory/[slug]` | `directory/[slug]/page.tsx` | Company profile (static array merged with the `directory` table), 1h ISR. Ends with **"<Company> in the news"** (every article naming it in title/excerpt) and **"Also mentioned in"** (body-only mentions, first 10 + a `/search` link) via `lib/companyArticles.ts` — the hub half of the article ↔ company link pair |
 | `/fact-flow` | `fact-flow/page.tsx` | Day-grouped stream of published facts — one per article. Shows only facts with an `article_id`. Styled as a calm timeline (2026-11-26, owner's call): 720px column on plain paper, sticky UTC day headings, clock time per entry (relative only within 24 h), a gold dot per fact on a hairline rule, hover-only `#` permalink. Gold is spent only on the dots, the live dot and the `:target` flash (`fact-flow.css`) |
 | `/fact-flow/feed.xml` | `fact-flow/feed.xml/route.ts` | Fact Flow RSS (latest 100 linked facts) |
@@ -200,7 +200,7 @@ vercel.json              — Build config + 301 redirects. No `crons` key: sched
 Several tools and other sections use co-located client components:
 - `locstock/LocStockClient.tsx` + `LocStockChart.tsx`
 - `llm-pricing/PricingClient.tsx` + `PricingHistoryChart.tsx`
-- `directory/DirectoryClient.tsx`
+- `directory/DirectoryClient.tsx` + `CompanyLogo.tsx`
 - `search/SearchRefine.tsx`
 
 ### Admin Routes (`app/(public)/admin/`) — Auth-gated
