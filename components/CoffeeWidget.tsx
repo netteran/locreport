@@ -59,7 +59,7 @@ export function CoffeeWidget() {
               ×
             </button>
           </div>
-          <iframe src={COFFEE_WIDGET_URL} title="Buy Me a Coffee" allow="payment" />
+          <iframe src={COFFEE_WIDGET_URL} title="Buy Me a Coffee" allow="publickey-credentials-get *; payment *" />
         </div>
       )}
       <button

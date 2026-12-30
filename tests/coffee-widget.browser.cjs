@@ -50,7 +50,7 @@ const shots = process.env.SCREENSHOT_DIR
     const panel = page.locator('.coffee__panel')
     await panel.waitFor()
     await page.frameLocator('.coffee__panel iframe').getByText('Stubbed donation form').waitFor()
-    assert.equal(donationRequests[0], 'https://www.buymeacoffee.com/widget/page/locreport?description=Support+me+on+Buy+me+a+coffee%21&color=%235F7FFF')
+    assert.equal(donationRequests[0], 'https://www.buymeacoffee.com/widget/page/locreport?description=Support%20me%20on%20Buy%20me%20a%20coffee!&color=%235F7FFF')
     const box = await panel.boundingBox()
     assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width, `${name}: panel fits the screen`)
     await shot('open')

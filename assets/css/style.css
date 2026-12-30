@@ -6259,7 +6259,7 @@ kbd, code {
 .coffee__panel {
   position: absolute; right: 0; bottom: calc(44px + 0.75rem);
   display: flex; flex-direction: column; overflow: hidden;
-  width: min(350px, calc(100vw - 2rem)); height: min(620px, calc(100dvh - 9rem));
+  width: min(420px, calc(100vw - 2rem)); height: min(680px, calc(100dvh - 9rem));
   background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
 }
