@@ -3,6 +3,9 @@ import type { NextConfig } from 'next'
 const nextConfig: NextConfig = {
   async redirects() {
     return [
+      // Compose from claim took over these two evidence-pool tabs (2026-12-30); topic emails link to the first.
+      { source: '/admin/candidates', has: [{ type: 'query', key: 'tab', value: 'topics' }], destination: '/admin/claims#topics', permanent: false },
+      { source: '/admin/candidates', has: [{ type: 'query', key: 'tab', value: 'compositions' }], destination: '/admin/claims', permanent: false },
       { source: '/compass', destination: '/#tools', permanent: true },
       { source: '/compass/locstock', destination: '/locstock', permanent: true },
       { source: '/compass/directory/:path*', destination: '/directory/:path*', permanent: true },

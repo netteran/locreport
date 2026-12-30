@@ -157,7 +157,7 @@ async function sendTopicReadyEmail(topic: TopicRow, readiness: ReturnType<typeof
   const to = process.env.ADMIN_EMAIL
   if (!to || !process.env.RESEND_API_KEY) return false
   try {
-    const link = `${SITE_URL}/admin/candidates?tab=topics`
+    const link = `${SITE_URL}/admin/claims#topics`
     const gaps = readiness.gaps.length
       ? `<p style="margin:0 0 12px">Still thin:</p><ul style="margin:0 0 16px;padding-left:20px">${readiness.gaps.map(g => `<li>${escapeXml(g)}</li>`).join('')}</ul>`
       : ''

@@ -4,32 +4,22 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import type { SourceCandidate, Composition } from '@/lib/researchTypes'
+import type { SourceCandidate } from '@/lib/researchTypes'
 import { filterCandidates, publisherName, searchEvidence } from '@/lib/candidateFilters'
 import { ResearchProcessButton } from '@/components/ResearchProcessButton'
-import { TopicsPanel } from './TopicsPanel'
-import { CANDIDATE_TABS, type CandidateTab } from '@/lib/adminNav'
 
 type Event = { id: string; headline: string; stage: string; review_required: boolean }
-// Each tab is its own entry in the Articles creation menu (lib/adminNav.ts), addressed by ?tab=.
-const TAB_TITLES: Record<CandidateTab, string> = {
-  candidates: 'Evidence pool',
-  topics: 'My topics',
-  compositions: 'In progress',
-  events: 'Duplicate events',
-}
 export default function CandidatesPage() {
   return <Suspense fallback={null}><CandidatesView /></Suspense>
 }
 function CandidatesView() {
   const router = useRouter()
-  const requestedTab = useSearchParams().get('tab')
-  const tab: CandidateTab = CANDIDATE_TABS.find(t => t === requestedTab) ?? 'candidates'
+  // Two entries in the Data collection menu (lib/adminNav.ts) share this page and its data.
+  const tab = useSearchParams().get('tab') === 'events' ? 'events' : 'candidates'
   const [data, setData] = useState<{
     candidates: SourceCandidate[]
     events: Event[]
-    compositions: Composition[]
-  }>({ candidates: [], events: [], compositions: [] })
+  }>({ candidates: [], events: [] })
   const [query, setQuery] = useState(''),
     [status, setStatus] = useState('available'),
     [publisher, setPublisher] = useState(''),
@@ -78,6 +68,7 @@ function CandidatesView() {
     [pool]
   )
   const invalidDates = !!dateFrom && !!dateTo && dateFrom > dateTo
+  const moreFilters = !!publisher || !!dateFrom || !!dateTo || sort !== 'published-desc'
   const visible = useMemo(
     () => filterCandidates(pool, { status, query, publisher, dateFrom, dateTo, sort }),
     [pool, status, query, publisher, dateFrom, dateTo, sort]
@@ -114,14 +105,10 @@ function CandidatesView() {
   }
   return (
     <div className="w-full space-y-5">
-      <h1 className="text-2xl font-bold">{TAB_TITLES[tab]}</h1>
-      {tab === 'candidates' && <p className="text-sm" style={{ color: 'var(--muted)' }}>
-        A library to search once you have a claim: look for the source that backs you up, the one that
-        contradicts you and the hard numbers. Select up to 8, or start from your claim and add them later.
+      <h1>{tab === 'events' ? 'Duplicate events' : 'Evidence pool'}</h1>
+      {tab === 'candidates' && <p className="admin-page__subtitle">
+        Every source collected so far, for articles and facts. Select up to 8 to start an article from them.
       </p>}
-      {(tab === 'candidates' || tab === 'compositions') && (
-        <Button disabled={busy} onClick={() => run(() => startArticle([]))}>Start from your claim</Button>
-      )}
       {error && (
         <p role="alert" className="text-red-600 text-sm">
           {error}
@@ -129,20 +116,11 @@ function CandidatesView() {
       )}
       {tab === 'candidates' && (
         <>
-          <p className="text-xs" style={{ color: 'var(--muted)' }}>Available sources stay in your evidence pool. Event matching does not need to be resolved before choosing sources for an article.</p>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="admin-filters grid gap-3 sm:grid-cols-[2fr_1fr]">
             <label className="text-xs space-y-1">
               <span>Search</span>
               <Input aria-label="Search candidates" value={query}
                 onChange={(e) => setQuery(e.target.value)} placeholder="Search the whole pool, e.g. MTPE rates" />
-            </label>
-            <label className="text-xs space-y-1">
-              <span>Original publisher</span>
-              <select className="w-full rounded-lg border px-3 py-2 text-sm" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-                value={publisher} onChange={(e) => setPublisher(e.target.value)}>
-                <option value="">All publishers</option>
-                {publishers.map((name) => <option key={name} value={name}>{name}</option>)}
-              </select>
             </label>
             <label className="text-xs space-y-1">
               <span>Status</span>
@@ -151,29 +129,42 @@ function CandidatesView() {
                 {['available', 'reserved', 'used', 'dismissed', 'all'].map((s) => <option key={s} value={s}>{s === 'dismissed' ? 'set aside' : s}</option>)}
               </select>
             </label>
-            <label className="text-xs space-y-1">
-              <span>Published from</span>
-              <Input type="date" value={dateFrom} max={dateTo || undefined}
-                aria-invalid={invalidDates} onChange={(e) => setDateFrom(e.target.value)} />
-            </label>
-            <label className="text-xs space-y-1">
-              <span>Published through</span>
-              <Input type="date" value={dateTo} min={dateFrom || undefined}
-                aria-invalid={invalidDates} onChange={(e) => setDateTo(e.target.value)} />
-            </label>
-            <label className="text-xs space-y-1">
-              <span>Sort by</span>
-              <select className="w-full rounded-lg border px-3 py-2 text-sm" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-                value={sort} onChange={(e) => setSort(e.target.value)}>
-                <option value="published-desc">Published: newest first</option>
-                <option value="published-asc">Published: oldest first</option>
-                <option value="collected-desc">Recently collected</option>
-              </select>
-            </label>
           </div>
+          <details>
+            <summary className="text-xs" style={{ color: 'var(--muted)' }}>More filters: publisher, dates, order{moreFilters && ' (in use)'}</summary>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="text-xs space-y-1">
+                <span>Original publisher</span>
+                <select className="w-full rounded-lg border px-3 py-2 text-sm" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
+                  value={publisher} onChange={(e) => setPublisher(e.target.value)}>
+                  <option value="">All publishers</option>
+                  {publishers.map((name) => <option key={name} value={name}>{name}</option>)}
+                </select>
+              </label>
+              <label className="text-xs space-y-1">
+                <span>Published from</span>
+                <Input type="date" value={dateFrom} max={dateTo || undefined}
+                  aria-invalid={invalidDates} onChange={(e) => setDateFrom(e.target.value)} />
+              </label>
+              <label className="text-xs space-y-1">
+                <span>Published through</span>
+                <Input type="date" value={dateTo} min={dateFrom || undefined}
+                  aria-invalid={invalidDates} onChange={(e) => setDateTo(e.target.value)} />
+              </label>
+              <label className="text-xs space-y-1">
+                <span>Sort by</span>
+                <select className="w-full rounded-lg border px-3 py-2 text-sm" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
+                  value={sort} onChange={(e) => setSort(e.target.value)}>
+                  <option value="published-desc">Published: newest first</option>
+                  <option value="published-asc">Published: oldest first</option>
+                  <option value="collected-desc">Recently collected</option>
+                </select>
+              </label>
+            </div>
+          </details>
           {invalidDates && <p role="alert" className="text-sm text-red-600">The start date must be on or before the end date.</p>}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs" style={{ color: 'var(--muted)' }}>
-            <span role="status">{searching ? 'Searching the whole pool… ' : ''}{visible.length} {visible.length === 1 ? 'source' : 'sources'} shown · {query.trim().length >= 2 ? 'searching every collected source' : 'latest 300 collected; search to reach older ones'} · dates use original publication date</span>
+            <span role="status">{searching ? 'Searching the whole pool… ' : ''}{visible.length} {visible.length === 1 ? 'source' : 'sources'} shown · {query.trim().length >= 2 ? 'searching every collected source' : 'latest 300 collected; search to reach older ones'}</span>
             <Button size="xs" variant="ghost" onClick={() => {
               setQuery(''); setPublisher(''); setDateFrom(''); setDateTo(''); setStatus('available'); setSort('published-desc')
             }}>Reset filters</Button>
@@ -265,7 +256,7 @@ function CandidatesView() {
                         href={`/admin/candidates/compositions/${c.reserved_by}`}
                         className="text-sm underline"
                       >
-                        Open composition
+                        Open article
                       </Link>
                     )}
                   </div>
@@ -322,7 +313,7 @@ function CandidatesView() {
                 )}
               </section>
             ))}
-            {!visible.length && !searching && <p className="p-4 text-sm">No matching source candidates. Try changing or resetting the filters.</p>}
+            {!visible.length && !searching && <p className="p-4 text-sm">No matching sources. Try changing or resetting the filters.</p>}
           </div>
           <details className="text-sm">
             <summary className="cursor-pointer" style={{ color: 'var(--muted)' }}>Maintenance</summary>
@@ -331,29 +322,6 @@ function CandidatesView() {
           </details>
         </>
       )}
-      {tab === 'topics' && <TopicsPanel />}
-      {tab === 'compositions' &&
-        data.compositions.map((c) => (
-          <div key={c.id} className="border-b py-3">
-            <Link
-              className="font-semibold underline"
-              href={`/admin/candidates/compositions/${c.id}`}
-            >
-              {c.title || 'Untitled composition'}
-            </Link>
-            <span className="ml-3 text-sm">{c.status}</span>
-            {c.draft_id && (
-              <Link className="ml-3 text-sm underline" href={`/admin/drafts/${c.draft_id}`}>
-                Review draft
-              </Link>
-            )}
-            {c.last_error && (
-              <p role="alert" className="text-sm text-red-600">
-                {c.last_error}
-              </p>
-            )}
-          </div>
-        ))}
       {tab === 'events' && (
         <>
           <p className="text-sm">

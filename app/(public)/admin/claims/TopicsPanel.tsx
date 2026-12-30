@@ -83,8 +83,8 @@ function MatchRow({ match, checked, onCheck, onDecide, busy }: {
           {match.publisher} · {s.source_published_at?.slice(0, 10) ?? 'Undated'} · {RELEVANCE_LABEL[match.relevance]}
           {match.decision === 'accepted' && ' · accepted'}
           {s.status === 'used' && ' · used in a published article'}
-          {s.status === 'reserved' && <> · held by <Link className="underline" href={`/admin/candidates/compositions/${s.reserved_by}`}>another composition</Link></>}
-          {s.status === 'dismissed' && ' · set aside in Candidates'}
+          {s.status === 'reserved' && <> · held by <Link className="underline" href={`/admin/candidates/compositions/${s.reserved_by}`}>another article</Link></>}
+          {s.status === 'dismissed' && ' · set aside in the evidence pool'}
         </p>
         {match.contribution && <p className="mt-1" style={{ color: 'var(--muted)' }}>{match.contribution}</p>}
       </div>
@@ -176,10 +176,10 @@ function TopicCard({ topic, busy, run, reload }: {
 
       <div className="flex flex-wrap gap-2 items-center">
         <Button disabled={busy || chosen.length < 1 || chosen.length > TOPIC_MAX_SOURCES} onClick={compose}>
-          Start composition with {chosen.length} source{chosen.length === 1 ? '' : 's'}
+          Start article with {chosen.length} source{chosen.length === 1 ? '' : 's'}
         </Button>
         {chosen.length > TOPIC_MAX_SOURCES && <span className="text-xs text-red-600">Choose at most {TOPIC_MAX_SOURCES}.</span>}
-        {topic.composition_id && <Link className="text-sm underline" href={`/admin/candidates/compositions/${topic.composition_id}`}>Open last composition</Link>}
+        {topic.composition_id && <Link className="text-sm underline" href={`/admin/candidates/compositions/${topic.composition_id}`}>Open last article</Link>}
       </div>
       <div className="flex flex-wrap gap-2">
         <Button size="xs" variant="secondary" disabled={busy || topic.status === 'paused' || topic.status === 'closed'}
@@ -190,7 +190,7 @@ function TopicCard({ topic, busy, run, reload }: {
           : <Button size="xs" variant="ghost" disabled={busy} onClick={() => patch({ action: 'status', status: 'watching' })}>{topic.status === 'closed' ? 'Reopen' : 'Resume'}</Button>}
         {topic.status !== 'closed' && <Button size="xs" variant="ghost" disabled={busy} onClick={() => patch({ action: 'status', status: 'closed' })}>Close</Button>}
         <Button size="xs" variant="ghost" disabled={busy} onClick={() => {
-          if (confirm(`Delete the topic “${topic.title}”? Its sources stay in Candidates.`))
+          if (confirm(`Delete the topic “${topic.title}”? Its sources stay in the evidence pool.`))
             run(async () => { await request(`/api/topics/${topic.id}`, { method: 'DELETE' }); await reload() })
         }}>Delete</Button>
       </div>
@@ -222,7 +222,7 @@ export function TopicsPanel({ onReadyCount }: { onReadyCount?: (n: number) => vo
       <p className="text-sm" style={{ color: 'var(--muted)' }}>
         Propose a topic you want to write about. Every scheduled ingest checks new candidates against it, judges what each one
         could contribute, and marks the topic ready once there are {TOPIC_READY_EVIDENCE} independent sources from at least {TOPIC_READY_PUBLISHERS} publishers.
-        Sources already used in published articles count too. Nothing is written until you start a composition.
+        Sources already used in published articles count too. Nothing is written until you start an article.
       </p>
       {migration && <p role="alert" className="text-sm text-red-600">{migration}</p>}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
@@ -236,7 +236,7 @@ export function TopicsPanel({ onReadyCount }: { onReadyCount?: (n: number) => vo
               setAdding(false); setFormKey(k => k + 1); await load()
             })} />
         </div>
-      ) : <Button onClick={() => setAdding(true)}>+ Propose a topic</Button>)}
+      ) : <Button variant="secondary" onClick={() => setAdding(true)}>+ Propose a topic</Button>)}
       {open.map(topic => <TopicCard key={`${topic.id}:${topic.matches.length}`} topic={topic} busy={busy} run={run} reload={load} />)}
       {!open.length && !migration && !adding && <p className="text-sm">No open topics yet.</p>}
       {closed.length > 0 && <details><summary className="text-sm cursor-pointer">Closed topics ({closed.length})</summary>

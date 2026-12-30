@@ -14,7 +14,7 @@ export async function postResearchJson(url: string, body: unknown = {}) {
   const data = await response.json().catch(() => null)
   if (!response.ok || !data) {
     throw new Error(data?.error || (response.status === 504
-      ? 'Request timed out. Saved sources can be continued from Source candidates.'
+      ? 'Request timed out. Saved sources can be continued from the evidence pool.'
       : `HTTP ${response.status}`))
   }
   return data

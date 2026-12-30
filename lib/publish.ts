@@ -51,7 +51,7 @@ export async function approveDraft(
       .single()
     if (draftError || !draft) return { status: 'error', message: draftError?.message ?? 'Draft not found' }
 
-    if (draft.research_only) return { status: 'error', message: 'Create an article from this source in Source candidates' }
+    if (draft.research_only) return { status: 'error', message: 'Create an article from this source in the evidence pool' }
     const { data: already } = await supabase.from('articles').select('id,slug').eq('draft_id',draftId).limit(1).maybeSingle()
     if (already) return { status: 'ok', articleId: already.id, slug: already.slug }
     const storedType = getContentType(draft)

@@ -225,7 +225,7 @@ export function AdminOperations({ area }: { area: 'daily' | 'monthly' | 'facts' 
           <ActionRow
             title="Run ingest"
             summary="Collect sources and process Fact Flow."
-            description="Refreshes every generated feed (on GitHub runs; per-feed controls live at /admin/scraped-feeds), collects RSS source evidence, matches events, creates Fact Flow items and publishes eligible facts from sources with Auto enabled. When the GitHub token is configured, the run happens on GitHub Actions and finishes even if you close this page; otherwise keep this page open until processing finishes. The same stages run at 10am, 1pm and 5pm Warsaw time on weekdays. Full article generation and publication are manual from Source candidates."
+            description="Refreshes every generated feed (on GitHub runs; per-feed controls live at /admin/scraped-feeds), collects RSS source evidence, matches events, creates Fact Flow items and publishes eligible facts from sources with Auto enabled. When the GitHub token is configured, the run happens on GitHub Actions and finishes even if you close this page; otherwise keep this page open until processing finishes. The same stages run at 10am, 1pm and 5pm Warsaw time on weekdays. Full article generation and publication are manual, under Articles creation."
             controls={
               <Button
                 size="sm"
@@ -249,7 +249,7 @@ export function AdminOperations({ area }: { area: 'daily' | 'monthly' | 'facts' 
                           // The button keeps showing the run and its link; just reflect the outcome here.
                           const ok = outcome.github.conclusion === 'success'
                           flash('ingest', ok
-                            ? 'GitHub ingest run finished. New sources and Fact Flow updates are on Source candidates.'
+                            ? 'GitHub ingest run finished. New sources and Fact Flow updates are in the evidence pool.'
                             : `GitHub ingest run ended: ${outcome.github.conclusion ?? 'unknown'}. Open the run log for details.`, ok ? 'ok' : 'error')
                           return
                         }

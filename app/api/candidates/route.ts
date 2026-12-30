@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
     if (schemaResponse) return schemaResponse
     const query = req.nextUrl.searchParams.get('q')?.trim().slice(0, 200)
     if (query) return NextResponse.json({ candidates: await searchPool(service, query) })
-    const [candidates, events, compositions] = await Promise.all([
+    const [candidates, events] = await Promise.all([
       service
         .from('source_candidates')
         .select(CANDIDATE_COLUMNS)
@@ -51,18 +51,11 @@ export async function GET(req: NextRequest) {
         .from('industry_events')
         .select('id,headline,stage,review_required')
         .order('created_at', { ascending: false })
-        .limit(300),
-      service
-        .from('compositions')
-        .select('id,title,status,draft_id,last_error')
-        .neq('status', 'abandoned')
-        .order('created_at', { ascending: false })
-        .limit(100)
+        .limit(300)
     ])
     return NextResponse.json({
       candidates: checked(candidates) || [],
-      events: checked(events),
-      compositions: checked(compositions)
+      events: checked(events)
     })
   } catch (e) {
     return NextResponse.json({ error: String(e) }, { status: 500 })

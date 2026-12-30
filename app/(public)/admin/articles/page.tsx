@@ -13,7 +13,7 @@ export default async function AdminArticlesPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold mb-6" style={{ color: 'var(--text)' }}>Published Articles</h1>
+      <h1 className="mb-6">Published articles</h1>
       <div className="max-w-[760px]">
         <ArticleList articles={articles ?? []} />
       </div>
